@@ -1,0 +1,33 @@
+/* Keep the engine's progress bar and all error and compatibility messages. */
+#cover #shell:has(#pinewater-title) {
+  background: radial-gradient(ellipse at center, #162b34 22%, transparent 83%),
+    radial-gradient(circle, #72949966 1px, transparent 1.5px) 50% 50% / 3.2cqw 3.2cqw, #0a151b;
+}
+#pinewater-title {
+  position: absolute;
+  inset: 0 3% 16%;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  color: #eff5f1;
+  font: 650 min(8cqw, 9cqh)/1.15 system-ui, sans-serif;
+  letter-spacing: -.045em;
+}
+#pinewater-title small {
+  margin-bottom: 1em;
+  color: #82eaca;
+  font: 650 clamp(10px, 2cqh, 16px) system-ui, sans-serif;
+  letter-spacing: .17em;
+}
+#cover #art.shell .title { top: 56%; }
+#cover #art.shell h1 { display: none; }
+#art.shell #loader { margin-top: 0; width: min(440px, 75cqw); }
+#art.shell .bar { height: 5px; border: 0; background: #defffa2b; }
+#art.shell .bar > div { background: #77e6ba; }
+#cover:has(#pinewater-title):not(.unsupported) #steps {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
