@@ -46,6 +46,7 @@ struct FValley
     void Build(UWorld* InWorld, APlayerController* Player);
     void BuildForest();
     void BuildLandscape();
+    void BuildGrasses();
     void UpdateForest(int32 ScreenWidth);
     void SetHighlight(bool bEnabled);
     void Pulse();
