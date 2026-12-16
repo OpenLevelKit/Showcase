@@ -1,0 +1,97 @@
+"""Run in the UE 5.9 editor after -BakePines. Build the two material graphs from the in-memory bake."""
+
+import unreal as u
+
+assets = u.EditorAssetLibrary
+edit = u.MaterialEditingLibrary
+tools = u.AssetToolsHelpers.get_asset_tools()
+folder = "/Game/Pinewater"
+props = u.MaterialProperty
+
+
+class Graph:
+    def __init__(self, name, **settings):
+        path = folder + "/" + name
+        self.mat = (assets.load_asset(path) if assets.does_asset_exist(path) else
+                    tools.create_asset(name, folder, u.Material, u.MaterialFactoryNew()))
+        edit.delete_all_material_expressions(self.mat)
+        if settings:
+            self.mat.set_editor_properties(settings)
+        self.y = 0
+
+    def node(self, kind, **fields):
+        value = edit.create_material_expression(self.mat, getattr(u, "MaterialExpression" + kind), -700, self.y)
+        self.y += 200
+        if fields:
+            value.set_editor_properties(fields)
+        return value
+
+    def shader(self, title, code, size, **inputs):
+        names = []
+        for key in inputs:
+            item = u.CustomInput()
+            item.set_editor_property("input_name", key)
+            names.append(item)
+        output = getattr(u.CustomMaterialOutputType, "CMOT_FLOAT" + str(size))
+        result = self.node("Custom", description=title, inputs=names, code=code, output_type=output)
+        for key, expr in inputs.items():
+            if not edit.connect_material_expressions(expr, "", result, key):
+                raise RuntimeError(key)
+        return result
+
+    def channels(self, expr, rgba):
+        mask = self.node("ComponentMask", **{channel: channel in rgba for channel in "rgba"})
+        if not edit.connect_material_expressions(expr, "", mask, ""):
+            raise RuntimeError("Invalid channel mask")
+        return mask
+
+    def finish(self, pins):
+        for expr, prop in pins:
+            if not edit.connect_material_property(expr, "", prop):
+                raise RuntimeError(prop)
+        edit.layout_material_expressions(self.mat)
+        edit.recompile_material(self.mat)
+        if not assets.save_loaded_asset(self.mat, False):
+            raise RuntimeError(self.mat.get_name())
+
+
+def forest():
+    # UV0-2 are projected into three views. UV3 covers the unit disk. The
+    # four-pixel gutter isolates the bilinear footprint through mip two.
+    g = Graph("M_PineCard", blend_mode=u.BlendMode.BLEND_MASKED, two_sided=True,
+              opacity_mask_clip_value=0.24, shading_model=u.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    coords = [g.node("TextureCoordinate", coordinate_index=n) for n in range(4)]
+    debug = g.node("ScalarParameter", parameter_name="Highlight", default_value=0.0)
+    tree = g.shader("Three pine views", """
+float lod = clamp(log2(max(1.0, 59.5 * max(length(ddx(Disc)), length(ddy(Disc))))), 0, 2);
+float4 col = Texture2DSampleLevel(Atlas, AtlasSampler, One, lod) * W.r
+           + Texture2DSampleLevel(Atlas, AtlasSampler, Two, lod) * W.g
+           + Texture2DSampleLevel(Atlas, AtlasSampler, Three, lod) * W.b;
+float alpha = col.a * step(dot(Disc, Disc), 1.0);
+return float4(col.rgb / max(col.a, 0.02), alpha);
+""", 4, Atlas=g.node("TextureObject", texture=assets.load_asset(folder + "/T_PineAtlas"), sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR),
+                    One=coords[0], Two=coords[1], Three=coords[2], Disc=coords[3], W=g.node("VertexColor"))
+    base = g.channels(tree, "rgb")
+    emissive = g.shader("Show distant trees", "return Highlight * float3(1.2, 0.27, 0.035);", 3, Highlight=debug)
+    g.finish([(base, props.MP_BASE_COLOR), (base, props.MP_SUBSURFACE_COLOR),
+              (g.channels(tree, "a"), props.MP_OPACITY_MASK), (emissive, props.MP_EMISSIVE_COLOR),
+              (g.node("Constant", r=0.85), props.MP_ROUGHNESS)])
+
+
+def ground():
+    g = Graph("M_Bank", two_sided=True)
+    stone = assets.load_asset("/Game/WaterLab/Scans/river_small_rocks_D")
+    color = g.shader("Moss and gravel", """
+float3 gravel = Texture2DSample(Stone, StoneSampler, UV).rgb;
+float3 detail = Texture2DSample(Stone, StoneSampler, UV.yx * 0.201 + 0.4).rgb;
+return Tint * (0.4 + 1.65 * gravel + 0.6 * detail);
+""", 3, Stone=g.node("TextureObject", texture=stone, sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR),
+                     UV=g.node("TextureCoordinate"), Tint=g.node("VertexColor"))
+    g.finish([(color, props.MP_BASE_COLOR), (g.node("Constant", r=0.90), props.MP_ROUGHNESS)])
+
+
+if not assets.does_directory_exist(folder):
+    assets.make_directory(folder)
+forest()
+ground()
+print("PINEWATER_MATERIALS_READY")
