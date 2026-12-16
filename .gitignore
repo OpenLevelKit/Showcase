@@ -1,0 +1,22 @@
+# Cache, cooked output and local tools
+/Binaries/
+/Build/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+/.vs/
+/.idea/
+*.sln
+*.slnx
+*.suo
+*.user
+*.log
+*.pdb
+*.zip
+__pycache__/
+.venv/
+*.pyc
+
+# Pinned inputs installed by Tools/assemble.py
+/Plugins/
+/Content/WaterLab/

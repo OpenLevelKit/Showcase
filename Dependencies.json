@@ -1,0 +1,31 @@
+{
+  "OpenWater": {
+    "commit": "8f99890f49c297fcd62638914d293ad3c6ed9bc77cf9972b3637a86392ee4b84",
+    "include": [
+      "Plugins/OpenWater/*",
+      "Plugins/OpenWaterAgents/*",
+      "Content/WaterLab/Scans/SM_pine_sapling_small_0.uasset",
+      "Content/WaterLab/Scans/SM_rock_moss_set_01_*.uasset",
+      "Content/WaterLab/Scans/SM_rock_moss_set_02_*.uasset",
+      "Content/WaterLab/Scans/SM_fern_02_*.uasset",
+      "Content/WaterLab/Scans/SM_dead_tree_trunk_02_0.uasset",
+      "Content/WaterLab/Scans/monbachtal_riverbank.uasset",
+      "Content/WaterLab/Scans/pine_sapling_small_*.uasset",
+      "Content/WaterLab/Scans/rock_moss_set_*.uasset",
+      "Content/WaterLab/Scans/fern_02_*.uasset",
+      "Content/WaterLab/Scans/dead_tree_trunk_02_*.uasset",
+      "Content/WaterLab/Scans/river_small_rocks_*.uasset",
+      "Content/WaterLab/Materials/M_pine_sapling_small_*.uasset",
+      "Content/WaterLab/Materials/M_rock_moss_set_*.uasset",
+      "Content/WaterLab/Materials/M_fern_02.uasset",
+      "Content/WaterLab/Materials/M_dead_tree_trunk_02.uasset",
+      "Content/WaterLab/Materials/M_river_small_rocks.uasset"
+    ]
+  },
+  "OpenImpostor": {
+    "commit": "a22b784e3c9ea42aa1e3d1b27ce76d9c8eda6b0d",
+    "include": [
+      "Plugins/OpenImpostor/*"
+    ]
+  }
+}

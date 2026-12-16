@@ -1,0 +1,14 @@
+# Pinewater Valley credits
+
+Pinewater Valley and the OpenLevelKit plugin sources use the MIT license. Each dependency retains its own license. The project requires a separate Unreal Engine 5.9 installation.
+
+OpenWater's WaterLab provides the converted [Poly Haven CC0 assets](https://polyhaven.com/license) listed below. Pinewater Valley uses its own layout, water domain and forest. The atlas depicts the same pine as the nearby mesh.
+
+- [Pine Sapling Small](https://polyhaven.com/a/pine_sapling_small)
+- [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01) and [Rock Moss Set 02](https://polyhaven.com/a/rock_moss_set_02)
+- [Fern 02](https://polyhaven.com/a/fern_02)
+- [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02)
+- [River Small Rocks](https://polyhaven.com/a/river_small_rocks)
+- [Monbachtal Riverbank](https://polyhaven.com/a/monbachtal_riverbank)
+
+See [WaterLab credits](https://github.com/OpenLevelKit/OpenWater/blob/main/Docs/ThirdParty.md) for the upstream import process.
