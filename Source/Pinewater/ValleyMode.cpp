@@ -180,10 +180,12 @@ void AValleyMode::Capture()
     {
         case 80: Shot(TEXT("RiverUI")); break;
         case 81: bOverlay = false; break;
-        case 84: Shot(TEXT("River")); break;
-        case 85: Scene->Pulse(); break;
-        case 102: Shot(TEXT("Ripple")); break;
-        case 103: Rail = 1; break;
+        case 84: bPaused = true; Shot(TEXT("River")); break;
+        case 85: Scene->SetHighlight(true); break;
+        case 97: Shot(TEXT("RiverCards")); break;
+        case 98: Scene->SetHighlight(false); Scene->Pulse(); bPaused = false; break;
+        case 115: Shot(TEXT("Ripple")); break;
+        case 116: Rail = 1; break;
         case 130: Shot(TEXT("Pines")); break;
         case 131: Scene->SetHighlight(true); break;
         case 146: Shot(TEXT("PinesCards")); break;
