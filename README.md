@@ -65,7 +65,9 @@ node --test Tests/launcher.test.mjs
 ./Tests/verification.ps1
 ```
 
-For Unreal image tests, install Pillow and assemble the project first. Run `./Tools/capture.ps1 -Mode Resident` on a compatible DirectX 12 GPU and `./Tools/capture.ps1 -Mode Portable` for the simulated mobile graphics path. Each run checks eight frames and reports the capture folder. A mobile preview is not a physical device test.
+For Unreal integration tests, assemble the project first and run `./Tools/test_plugins.ps1` with DirectX 12. The current pins provide 34 automation tests across OpenWater, OpenWater Agents and OpenImpostor. Keep the private report in `Saved/Automation` local.
+
+For image tests, install Pillow. Run `./Tools/capture.ps1 -Mode Resident` on a compatible DirectX 12 GPU and `./Tools/capture.ps1 -Mode Portable` for the simulated mobile graphics path. Each run checks eight frames and reports the capture folder. A mobile preview is not a physical device test.
 
 See [integration guidance](AGENTS.md) to update the pins, regenerate the atlas or add a plugin. Keep the same river, forest and camera route as the integration test grows.
 
