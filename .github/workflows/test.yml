@@ -1,0 +1,36 @@
+name: Pinewater Valley tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python -m unittest discover -s Tests
+      - run: node --test Tests/launcher.test.mjs
+      - if: runner.os == 'Windows'
+        run: ./Tests/verification.ps1
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Assemble public sources and verify both object formats
+        run: |
+          python3 Tools/assemble.py
+          python3 Tools/assemble.py --check
+          git diff --exit-code

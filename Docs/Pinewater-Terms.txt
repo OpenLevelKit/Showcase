@@ -1,0 +1,20 @@
+Pinewater demo for WebAssembly
+
+Read these terms before running Pinewater. By running the demo you agree
+to these terms. If you do not agree, do not run it.
+
+You may use the bundled Unreal Engine runtime and content only as an
+inseparable part of Pinewater, in compiled form, to run and display this
+demo. This download grants no right to extract, redistribute separately
+or reuse Epic's technology in another product.
+
+To the extent permitted by law, the publisher and Epic disclaim all
+representations, warranties, conditions and liabilities related to the
+Unreal Engine technology included in Pinewater.
+
+The original code of Showcase, OpenWater and OpenImpostor is available
+under the MIT license in Showcase-LICENSE.txt. The integrated Poly Haven
+assets are available under CC0 as detailed in ThirdParty.txt. See Wasm/NOTICES.txt and ThirdParty.txt for
+additional notices. Epic's terms for separately licensed Unreal Engine
+installations are available at
+https://www.unrealengine.com/eula/unrealengine

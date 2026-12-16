@@ -1,6 +1,7 @@
 # Cache, cooked output and local tools
 /Binaries/
 /Build/
+/build/
 /DerivedDataCache/
 /Intermediate/
 /Saved/

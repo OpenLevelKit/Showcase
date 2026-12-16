@@ -1,0 +1,44 @@
+name: Publish Wasm prerelease
+on:
+  workflow_dispatch:
+    inputs:
+      release_id:
+        description: Numeric ID of the reviewed draft prerelease
+        type: string
+        required: true
+      checksums_sha256:
+        description: SHA-256 of the independent local checksum file
+        type: string
+        required: true
+      publish:
+        description: Publish the draft after all checks pass
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+concurrency:
+  group: wasm-prerelease
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    if: github.repository == 'OpenLevelKit/Showcase' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/test.yml
+  release:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the draft and publish only on request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ inputs.release_id }}
+          CHECKSUMS_SHA256: ${{ inputs.checksums_sha256 }}
+          PUBLISH: ${{ inputs.publish }}
+        run: python3 Tools/publish_release.py
