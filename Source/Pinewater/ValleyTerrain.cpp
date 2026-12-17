@@ -300,12 +300,14 @@ void FValley::BuildGrasses()
         const double Size = Scatter.FRandRange(9, 35) * (0.49 + 0.82 * Patch);
         const auto Tip = FMath::Lerp(FLinearColor(0.067f, 0.124f, 0.026f),
                                     FLinearColor(0.27f, 0.25f, 0.062f), Patch * Scatter.FRand());
-        for (int32 Blade = 0; Blade < 4; ++Blade)
+        // Keep the denser silhouette along walkable edges. One triangle per blade.
+        const int32 Blades = FTrails::Crosses(X, Y, 60) ? 3 : 2;
+        for (int32 Blade = 0; Blade < Blades; ++Blade)
         {
             const double Heading = Scatter.FRand() * UE_TWO_PI;
             const FVector Lean(FMath::Cos(Heading), FMath::Sin(Heading), 0);
             const FVector Base = Root + Lean * (Size * 0.44);
-            const FVector Half = FVector(-Lean.Y, Lean.X, 0) * (Size * 0.083);
+            const FVector Half = FVector(-Lean.Y, Lean.X, 0) * (Size * 0.105);
             const FVector Top = Base + (Lean * 0.54 + FVector(0, 0.19, 1)) * (Size * Scatter.FRandRange(0.71, 1.25));
             const int32 K = Vertices.Num();
             for (FVector Point : {Base - Half, Base + Half, Top})
@@ -319,6 +321,7 @@ void FValley::BuildGrasses()
             Triangles.Append({K, K + 1, K + 2});
         }
     }
+    UE_LOG(LogTemp, Display, TEXT("Pinewater: %d grass triangles"), Triangles.Num() / 3);
     auto* Clearing = NewObject<UProceduralMeshComponent>(Landscape);
     Clearing->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Clearing->SetCastShadow(false);
