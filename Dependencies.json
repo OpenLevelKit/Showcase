@@ -27,5 +27,11 @@
     "include": [
       "Plugins/OpenImpostor/*"
     ]
+  },
+  "OpenFootpaths": {
+    "commit": "d5f35f45bec1781751e24a81624559fc336e7cc9",
+    "include": [
+      "Plugins/OpenFootpaths/*"
+    ]
   }
 }

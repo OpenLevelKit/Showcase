@@ -10,6 +10,7 @@
     { "Name": "OpenWater", "Enabled": true },
     { "Name": "OpenWaterAgents", "Enabled": true, "TargetAllowList": ["Editor"] },
     { "Name": "OpenImpostor", "Enabled": true },
+    { "Name": "OpenFootpaths", "Enabled": true },
     { "Name": "ProceduralMeshComponent", "Enabled": true },
     { "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": ["Editor"] }
   ]
