@@ -83,6 +83,9 @@ void FTrails::Reset(bool bSeed)
 {
     StepIndex = INDEX_NONE;
     Walkers.Reset();
+    bWorn = bSeed;
+    Rest = bSeed ? 3 : 0;
+    Age = 0;
     CheckTrail(Field->Configure(Field->InitialSettings));
     CheckTrail(Field->ExcludeDisk(FVector(Rock(), 0), 218));
     if (bSeed)
@@ -99,7 +102,10 @@ void FTrails::Reset(bool bSeed)
 void FTrails::Start(int32 Fork)
 {
     if (IsWalking()) Step(Duration);
+    bWorn = true;
     Side = Fork;
+    Rest = 2;
+    Age = 0;
     Clock = 0;
     StepIndex = 0;
     Walkers.Reset();
@@ -127,6 +133,19 @@ bool FTrails::Step(float Seconds)
     StepIndex = INDEX_NONE;
     Refresh();
     return true;
+}
+
+void FTrails::Recover(float Seconds)
+{
+    if (!bGrow || !bWorn || IsWalking()) return;
+    // Show one field half-life every five seconds. Collect deltas between texture uploads.
+    Age += FMath::Max(0., Seconds - Rest);
+    Rest = FMath::Max(0., Rest - Seconds);
+    if (Age < .2) return;
+    CheckTrail(Field->Regrow(Field->GetSettings().HalfLifeSeconds * Age / 5.));
+    Age = 0;
+    Refresh();
+    if (FMath::Max(Trips(0), Trips(1)) < .025f) bWorn = false;
 }
 
 void FTrails::Regrow()

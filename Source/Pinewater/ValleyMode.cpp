@@ -22,7 +22,8 @@ const FStop Views[] = {
     {{1470, 49, 166}, {-950, -50, 93}, 62},
     {{-380, 90, 500}, {-8260, 405, 598}, 51},
     {{3410, 1790, 2130}, {-1680, 80, 365}, 62},
-    {{-4390, 2170, 2940}, {-3630, 90, 180}, 69}
+    {{-4390, 2170, 2940}, {-3630, 90, 180}, 69},
+    {{-5910, 585, 824}, {-2750, -75, 135}, 71}
 };
 
 struct FControl
@@ -37,9 +38,10 @@ const FControl Controls[] = {
     {EKeys::Two, TEXT("2   Pines"), nullptr, 455, 120},
     {EKeys::Three, TEXT("3   Lookout"), nullptr, 583, 138},
     {EKeys::Four, TEXT("4   Trails"), nullptr, 729, 110},
-    {EKeys::SpaceBar, TEXT("Space   Glide"), TEXT("Space   Stop"), 847, 139},
-    {EKeys::I, TEXT("I   Cards"), TEXT("I   Hide tint"), 994, 120},
-    {EKeys::R, TEXT("R   Ripple"), nullptr, 1122, 111}
+    {EKeys::Five, TEXT("5   Meadow"), nullptr, 847, 124},
+    {EKeys::SpaceBar, TEXT("Space   Glide"), TEXT("Space   Stop"), 979, 136},
+    {EKeys::I, TEXT("I   Cards"), TEXT("I   Hide tint"), 1123, 115},
+    {EKeys::R, TEXT("R   Ripple"), nullptr, 1246, 109}
 };
 const FControl Traffic[] = {
     {EKeys::F, TEXT("F   Far +8"), nullptr, 303, 126},
@@ -47,7 +49,9 @@ const FControl Traffic[] = {
     {EKeys::G, TEXT("G   Regrow"), nullptr, 580, 136},
     {EKeys::T, TEXT("T   Route"), TEXT("T   Hide route"), 724, 151},
     {EKeys::X, TEXT("X   Clear"), nullptr, 883, 111},
-    {EKeys::B, TEXT("B   Reset"), nullptr, 1002, 112}
+    {EKeys::B, TEXT("B   Reset"), nullptr, 1002, 112},
+    {EKeys::A, TEXT("A   Grow"), TEXT("A   Growing"), 1122, 132},
+    {EKeys::L, TEXT("L   Adaptive"), TEXT("L   All cards"), 1262, 138}
 };
 } // namespace
 
@@ -74,7 +78,8 @@ void AValleyMode::StartPlay()
 #endif
     Rail = FParse::Param(FCommandLine::Get(), TEXT("ValleyPines")) ? 1 :
         FParse::Param(FCommandLine::Get(), TEXT("ValleyLookout")) ? 2 : 0;
-    bTrails = FParse::Param(FCommandLine::Get(), TEXT("ValleyTrails"));
+    if (FParse::Param(FCommandLine::Get(), TEXT("ValleyTrails"))) ClearingView = 3;
+    if (FParse::Param(FCommandLine::Get(), TEXT("ValleyMeadow"))) ClearingView = 4;
 }
 
 void AValleyMode::Tick(float DeltaSeconds)
@@ -100,6 +105,17 @@ void AValleyMode::Tick(float DeltaSeconds)
     {
         Scene = MakeShared<Pinewater::FValley>();
         Scene->Build(GetWorld(), Player);
+        Scene->Trails.bGrow = ClearingView == 4;
+#if WITH_EDITOR
+        if (!CaptureDir.IsEmpty()) Scene->SetGrassWind(0);
+        if (FParse::Param(FCommandLine::Get(), TEXT("GrassBlades")))
+            Scene->GrassDetail = EGrassDetail::Blades;
+        if (FParse::Param(FCommandLine::Get(), TEXT("GrassStudy")))
+        {
+            bOverlay = false;
+            Scene->Trails.bGrow = false;
+        }
+#endif
         Player->bShowMouseCursor = CaptureDir.IsEmpty();
         Player->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false)
             .SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
@@ -111,14 +127,18 @@ void AValleyMode::Tick(float DeltaSeconds)
         Capture();
     Position();
     Scene->UpdateForest(Width);
+    Scene->UpdateGrass(Width);
     if (!bPaused)
+    {
         Scene->Step(Seconds);
+        if (InClearing()) Scene->Trails.Recover(CaptureDir.IsEmpty() ? DeltaSeconds : Seconds);
+    }
 }
 
 void AValleyMode::Position()
 {
-    const auto& A = Views[bTrails ? 3 : (Rail < 1 ? 0 : 1)];
-    const auto& B = Views[bTrails ? 3 : (Rail < 1 ? 1 : 2)];
+    const auto& A = Views[InClearing() ? ClearingView : (Rail < 1 ? 0 : 1)];
+    const auto& B = Views[InClearing() ? ClearingView : (Rail < 1 ? 1 : 2)];
     const double T = FMath::SmoothStep(0.f, 1.f, Rail < 1 ? Rail : Rail - 1);
     const FVector Eye = FMath::Lerp(A.Eye, B.Eye, T);
     const FVector Target = FMath::Lerp(A.Target, B.Target, T);
@@ -144,26 +164,25 @@ void AValleyMode::Interact(APlayerController& Player, float Seconds, int32 Width
     for (int32 I = 0; I < UE_ARRAY_COUNT(Controls); ++I)
     {
         if (!Hit(Controls[I], I, Height - 67 * Scale)) continue;
-        if (I < 4)
+        if (I < UE_ARRAY_COUNT(Views))
         {
-            bTrails = I == 3;
-            Rail = bTrails ? 1 : I;
+            ClearingView = I >= 3 ? I : INDEX_NONE;
+            Scene->Trails.bGrow = I == 4;
+            Rail = InClearing() ? 1 : I;
             Direction = I == 2 ? -1 : 1;
             Zoom = 0;
             Offset = FRotator::ZeroRotator;
             bTour = false;
         }
-        if (I == 4)
+        if (Controls[I].Key == EKeys::SpaceBar)
         {
-            bTrails = false;
+            ClearingView = INDEX_NONE;
             bTour = !bTour;
         }
-        if (I == 5)
-            Scene->SetHighlight(!Scene->bHighlight);
-        if (I == 6)
-            Scene->Pulse();
+        if (Controls[I].Key == EKeys::I) Scene->SetHighlight(!Scene->bHighlight);
+        if (Controls[I].Key == EKeys::R) Scene->Pulse();
     }
-    if (bTrails)
+    if (InClearing())
     {
         auto& Paths = Scene->Trails;
         for (int32 I = 0; I < UE_ARRAY_COUNT(Traffic); ++I)
@@ -173,6 +192,9 @@ void AValleyMode::Interact(APlayerController& Player, float Seconds, int32 Width
             if (I == 2) Paths.Regrow();
             if (I == 3) Paths.ToggleRoute();
             if (I == 4 || I == 5) Paths.Reset(I == 5);
+            if (I == 6) { bPaused = false; Paths.bGrow = !Paths.bGrow; }
+            if (I == 7) Scene->GrassDetail = Scene->GrassDetail == EGrassDetail::Adaptive
+                ? EGrassDetail::Impostors : EGrassDetail::Adaptive;
         }
     }
     if (Press(EKeys::H))
@@ -181,14 +203,14 @@ void AValleyMode::Interact(APlayerController& Player, float Seconds, int32 Width
         bPaused = !bPaused;
 
     if (Player.IsInputKeyDown(EKeys::LeftMouseButton) && Mouse.X >= 0 && Old.X >= 0 &&
-        (!bOverlay || (Mouse.Y < Height - 88 * Scale && (!bTrails || Mouse.Y > 88 * Scale))))
+        (!bOverlay || (Mouse.Y < Height - 88 * Scale && (!InClearing() || Mouse.Y > 88 * Scale))))
     {
         Offset.Yaw = FMath::Clamp(Offset.Yaw - (Mouse.X - Old.X) * 0.09 / Scale, -70., 70.);
         Offset.Pitch = FMath::Clamp(Offset.Pitch + (Mouse.Y - Old.Y) * 0.09 / Scale, -24., 25.);
     }
     Zoom = FMath::Clamp(Zoom + (Press(EKeys::MouseScrollDown) - Press(EKeys::MouseScrollUp)) * 4, -25.f, 20.f);
     const int32 Scrub = Player.IsInputKeyDown(EKeys::Right) - Player.IsInputKeyDown(EKeys::Left);
-    if (Scrub) { bTour = false; bTrails = false; }
+    if (Scrub) { bTour = false; ClearingView = INDEX_NONE; }
     Rail = FMath::Clamp(Rail + Seconds * (bTour ? Direction * 0.12f : Scrub * 0.36f), 0.f, 2.f);
     if (Rail <= 0 || Rail >= 2)
         Direction = Rail <= 0 ? 1 : -1;
@@ -199,8 +221,10 @@ void AValleyMode::Capture()
 #if WITH_EDITOR
     auto Shot = [&](const TCHAR* Name)
     {
+        const auto G = Scene->Grass->GetGrassCounts();
+        UE_LOG(LogTemp, Display, TEXT("Grass test %s tufts %d cards %d tiles %d"), Name, G.Tufts, G.Cards, G.Tiles);
         const auto& Paths = Scene->Trails;
-        if (bTrails)
+        if (InClearing())
             UE_LOG(LogTemp, Display, TEXT("Trail test %s far %.2f near %.2f selected %d party %d"),
                 Name, Paths.Trips(0), Paths.Trips(1), Paths.ChosenFork(), Paths.Walkers.Num());
         const auto Stats = Scene->Water->GetWaterStats();
@@ -225,7 +249,7 @@ void AValleyMode::Capture()
         case 174: Shot(TEXT("Lookout")); break;
         case 175: Scene->SetHighlight(true); break;
         case 190: Shot(TEXT("LookoutCards")); break;
-        case 191: Scene->SetHighlight(false); bTrails = true; bOverlay = true; break;
+        case 191: Scene->SetHighlight(false); ClearingView = 3; bOverlay = true; break;
         case 214: Shot(TEXT("TrailsUI")); break;
         case 215: bOverlay = false; break;
         case 220: Shot(TEXT("Trails")); break;
@@ -241,7 +265,25 @@ void AValleyMode::Capture()
         case 403: Shot(TEXT("TrailNear")); break;
         case 404: Scene->Trails.ToggleRoute(); Scene->Trails.Reset(true); break;
         case 425: Shot(TEXT("TrailReset")); break;
-        case 432: FPlatformMisc::RequestExit(false); break;
+        case 426: ClearingView = 4; bOverlay = true; break;
+        case 458: Shot(TEXT("MeadowUI")); break;
+        case 459: bOverlay = false; break;
+        case 467: Shot(TEXT("Meadow")); break;
+        case 468: Scene->SetHighlight(true); break;
+        case 483: Shot(TEXT("MeadowTint")); break;
+        case 484: Scene->SetHighlight(false); Scene->GrassDetail = EGrassDetail::Blades; break;
+        case 505: Shot(TEXT("MeadowBlades")); break;
+        case 506: Scene->GrassDetail = EGrassDetail::Impostors; break;
+        case 528: Shot(TEXT("MeadowCards")); break;
+        case 529: Scene->Trails.Regrow(); Scene->Trails.Regrow(); break;
+        case 552: Shot(TEXT("MeadowCardGrowth")); break;
+        case 553:
+            Scene->Trails.Reset(true);
+            Scene->Trails.bGrow = true;
+            Scene->GrassDetail = EGrassDetail::Adaptive;
+            break;
+        case 967: Shot(TEXT("MeadowRecovery")); break;
+        case 974: FPlatformMisc::RequestExit(false); break;
         default: break;
     }
 #endif
@@ -280,7 +322,7 @@ void AValleyMode::Draw(UCanvas& Canvas) const
     const FLinearColor Warm = FColor(255, 184, 108);
     const FLinearColor Paper = FColor(238, 245, 239);
     const FLinearColor Soft = FColor(174, 202, 201);
-    if (bTrails)
+    if (InClearing())
     {
         const auto& Paths = Scene->Trails;
         const auto Project = [&](FVector P) { return FVector2D(Canvas.Project(P + FVector(0, 0, 12))); };
@@ -310,36 +352,38 @@ void AValleyMode::Draw(UCanvas& Canvas) const
             for (int32 I = 0; I < UE_ARRAY_COUNT(Traffic); ++I)
             {
                 const auto& Button = Traffic[I];
-                const bool Active = (Paths.IsWalking() && Paths.Side == I) || (I == 3 && Paths.bShowRoute);
+                const bool Active = (Paths.IsWalking() && Paths.Side == I) || (I == 3 && Paths.bShowRoute) ||
+                    (I == 6 && Paths.bGrow) || (I == 7 && Scene->GrassDetail == EGrassDetail::Impostors);
                 const bool Hot = Hover == int32(UE_ARRAY_COUNT(Controls)) + I;
                 Box(Button.X, Top+21, Button.Width, 46, Active ? Mint : FLinearColor(Hot ? FColor(65,93,92) : FColor(37,59,63)));
                 Label(Active && Button.Active ? Button.Active : Button.Text, Button.X + Button.Width*.5, Top+44, 17, Active ? Ink : Paper, true, true);
             }
-            const auto* Status = Paths.IsWalking() ? TEXT("Walking to the river") :
-                !Paths.bShowRoute ? TEXT("Send eight walkers along either fork") :
-                Paths.Route.IsEmpty() ? TEXT("No connected route yet") :
-                Paths.ChosenFork() == 0 ? TEXT("Selected the far fork") : TEXT("Selected the near fork");
-            Label(Status, 1141, Top+31, 18, Paper, true);
-            Label(TEXT("G advances 90 seconds of recovery"), 1141, Top+60, 16, Soft, false);
+            const auto* Status = Paths.IsWalking() ? TEXT("Walking") :
+                !Paths.bShowRoute ? TEXT("Both forks") : Paths.Route.IsEmpty() ? TEXT("No route") :
+                Paths.ChosenFork() == 0 ? TEXT("Far route") : TEXT("Near route");
+            Label(Status, 1420, Top+30, 17, Paper, true);
+            Label(Paths.bGrow ? TEXT("5 s half-life") : TEXT("G adds 90 s"), 1420, Top+58, 16, Soft, false);
         }
     }
     if (!bOverlay) return;
     Box(0, 0, 1600, 88, Ink.CopyWithNewOpacity(0.94f));
     Box(0, 0, 1600, 2, Soft.CopyWithNewOpacity(0.24f));
-    if (!bTrails) Box(0, 0, Rail * 800, 2, Mint);
+    if (!InClearing()) Box(0, 0, Rail * 800, 2, Mint);
     Label(TEXT("Pinewater Valley"), 30, 31, 25, Paper, true);
-    Label(TEXT("OpenWater + OpenImpostor + OpenFootpaths"), 31, 60, 13, Mint, false);
+    Label(TEXT("OpenLevelKit   /   Four plugins"), 31, 60, 13, Mint, false);
     for (int32 I = 0; I < UE_ARRAY_COUNT(Controls); ++I)
     {
         const auto& Button = Controls[I];
-        const bool On = I < 3 ? !bTrails && FMath::IsNearlyEqual(Rail, float(I), 0.02f) :
-            I == 3 ? bTrails : I == 4 ? bTour : I == 5 && Scene->bHighlight;
-        Box(Button.X, 21, Button.Width, 46, On ? (I == 5 ? Warm : Mint) :
+        const bool On = I < 3 ? !InClearing() && FMath::IsNearlyEqual(Rail, float(I), 0.02f) :
+            I == ClearingView || (Button.Key == EKeys::SpaceBar && bTour) || (Button.Key == EKeys::I && Scene->bHighlight);
+        Box(Button.X, 21, Button.Width, 46, On ? (Button.Key == EKeys::I ? Warm : Mint) :
             FLinearColor(Hover == I ? FColor(65, 93, 92) : FColor(37, 59, 63)));
         Label(On && Button.Active ? Button.Active : Button.Text, Button.X + Button.Width * 0.5,
             44, 17, On ? Ink : Paper, true, true);
     }
-    Label(FString::Printf(TEXT("%d meshes    /    %d impostors"), Scene->Trees.Num() - Scene->Cards,
-        Scene->Cards), 1255, 32, 18, Scene->bHighlight ? Warm : Paper, true);
-    Label(bPaused ? TEXT("Paused    P   Resume") : TEXT("Drag to look    /    H   Hide controls"), 1255, 59, 15, Soft, false);
+    const auto G = Scene->Grass->GetGrassCounts();
+    Label(FString::Printf(TEXT("%d of %d pines"), Scene->Cards, Scene->Trees.Num()), 1371, 30, 16,
+          Scene->bHighlight ? Warm : Paper, true);
+    Label(bPaused ? TEXT("P   Resume") : FString::Printf(TEXT("%d grass cards"), G.Cards), 1371, 58, 16,
+          Scene->bHighlight ? FLinearColor(.18f,.74f,1.f) : Soft, false);
 }

@@ -103,21 +103,9 @@ return lerp(bank, dirt, path);
     g.finish([(color, props.MP_BASE_COLOR), (g.node("Constant", r=0.90), props.MP_ROUGHNESS)])
 
 
-def grass():
-    g = Graph("M_TrailGrass", two_sided=True)
-    settle = g.shader("Settle worn vegetation", """
-float k = smoothstep(.03, .62, Wear);
-return float3(6.0 * Blade.y * k, 0, -(Blade.x + 4.0) * k);
-""", 3, Blade=g.node("TextureCoordinate"), Wear=wear(g))
-    normal = g.shader("Light both blade faces", "return float3(0, 0, Facing);", 3, Facing=g.node("TwoSidedSign"))
-    g.finish([(g.node("VertexColor"), props.MP_BASE_COLOR), (settle, props.MP_WORLD_POSITION_OFFSET),
-              (normal, props.MP_NORMAL), (g.node("Constant", r=.88), props.MP_ROUGHNESS)])
-
-
 if not assets.does_directory_exist(folder):
     assets.make_directory(folder)
 if "-TrailsOnly" not in u.SystemLibrary.get_command_line().split():
     forest()
 ground()
-grass()
 print("PINEWATER_MATERIALS_READY")

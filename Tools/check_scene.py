@@ -76,6 +76,47 @@ def validate_trails(before, far, recovered, near, reset):
             "Reset did not reproduce the original wear")
 
 
+def grass_mask(plain, highlighted):
+    # Detect the blue debug overlay, excluding amber pines and UI controls.
+    delta = ImageChops.subtract(highlighted, plain)
+    blue = delta.getchannel("B")
+    contrast = ImageChops.subtract(blue, delta.getchannel("R"))
+    mask = ImageChops.darker(blue.point(lambda v: 255 if v > 32 else 0),
+                             contrast.point(lambda v: 255 if v > 20 else 0))
+    mask.paste(0, (0, 0, 1920, 110))
+    mask.paste(0, (0, 960, 1920, 1080))
+    require(mask.histogram()[255] > 20000, "Expected a visible swath of grass impostors")
+    return mask
+
+
+MEADOW_PATH = (60, 535, 620, 929)
+
+
+def validate_grass(images, text):
+    stats = {name: tuple(map(int, (tufts, cards, tiles))) for name, tufts, cards, tiles in re.findall(
+        r"Grass test (\w+) tufts (\d+) cards (\d+) tiles (\d+)", text)}
+    require(stats.keys() == images.keys(), "Missing grass measurements")
+    total, cards, tiles = stats["MeadowBlades"]
+    require(total > 60000 and cards == 0 and 0 < tiles < total / 10, "Full blade reference missing")
+    for name, (near, far, count) in stats.items():
+        require(near + far == total and count == tiles, f"Lost grass at {name}")
+    require(stats["MeadowCardGrowth"] == stats["MeadowCards"] == (0, total, tiles), "Forced cards missing")
+    near, far, _ = stats["Meadow"]
+    require(near > 1000 and far > near * 2 and stats["MeadowTint"] == stats["Meadow"],
+            "Unexpected adaptive grass counts")
+    require(len({stats[name] for name in ("River", "Pines", "Lookout", "Trails", "Meadow")}) >= 4,
+            "Grass did not switch between cameras")
+    mask = grass_mask(images["Meadow"], images["MeadowTint"])
+    error = ImageChops.difference(images["Meadow"], images["MeadowBlades"])
+    mae = sum(ImageStat.Stat(error, mask).mean) / 3
+    require(mae < 13, "Distant grass differs from the blade reference")
+    for before, after in (("Meadow", "MeadowRecovery"), ("MeadowCards", "MeadowCardGrowth")):
+        require(change(images[before], images[after], MEADOW_PATH) > 3 and
+                earth(images[before], MEADOW_PATH) > earth(images[after], MEADOW_PATH) + 3,
+                "Missing recovery in " + before)
+    print(f"Grass: {total} clumps on {tiles} tiles, {far} impostors. Highlighted pixel RGB MAE {mae:.2f}/255.")
+
+
 def check(directory, log, mode):
     text = log.read_text(encoding="utf-8-sig", errors="replace")
     require(not re.search(r"Log\w+: (?:Error|Fatal):|Failed to compile Material|Ensure condition failed", text),
@@ -87,7 +128,9 @@ def check(directory, log, mode):
     images, totals = {}, {}
     previous = 0
     for name in ("RiverUI", "River", "RiverCards", "Ripple", "Pines", "PinesCards", "Lookout", "LookoutCards",
-                 "TrailsUI", "Trails", "TrailsCards", "TrailFar", "TrailRegrown", "TrailWalk", "TrailNear", "TrailReset"):
+                 "TrailsUI", "Trails", "TrailsCards", "TrailFar", "TrailRegrown", "TrailWalk", "TrailNear", "TrailReset",
+                 "MeadowUI", "Meadow", "MeadowTint", "MeadowBlades", "MeadowCards", "MeadowCardGrowth",
+                 "MeadowRecovery"):
         photo = directory / (name + ".png")
         require(photo.is_file(), f"Missing {name} capture")
         with Image.open(photo) as source:
@@ -116,11 +159,14 @@ def check(directory, log, mode):
     for name, far, near, route, party in re.findall(
             r"Trail test (\w+) far ([\d.]+) near ([\d.]+) selected (-?\d+) party (\d+)", text):
         telemetry[name] = (float(far), float(near), int(route), int(party))
-    require(set(images).intersection(telemetry) == {key for key in images if key.startswith("Trail")},
+    validate_grass(images, text)
+    require(set(images).intersection(telemetry) == {key for key in images if key.startswith(("Trail", "Meadow"))},
             "Missing trail measurements")
     require(telemetry["Trails"] == telemetry["TrailReset"] and telemetry["TrailFar"][2] == 0 and
             max(telemetry["TrailRegrown"][:2]) < .5 and telemetry["TrailWalk"][3] == 8 and
             telemetry["TrailNear"][1] > 6 and telemetry["TrailNear"][2:] == (1, 0), "Trail replay regression")
+    require(4 < telemetry["MeadowRecovery"][0] < 5 and telemetry["MeadowCardGrowth"][0] < .5,
+            "Unexpected automatic or instant recovery")
     print(f"Passed {mode} with {count} trees, {switches} transitions and {len(images)} captures")
 
 

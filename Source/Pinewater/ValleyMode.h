@@ -25,7 +25,8 @@ private:
     bool bBake = false;
     bool bOverlay = true;
     bool bTour = false;
-    bool bTrails = false;
+    int32 ClearingView = INDEX_NONE;
+    bool InClearing() const { return ClearingView != INDEX_NONE; }
     bool bPaused = false;
     float Rail = 0;
     float Direction = 1;

@@ -6,7 +6,7 @@ public class Pinewater : ModuleRules
     {
         PrivateDependencyModuleNames.AddRange(new[] {
             "Core", "CoreUObject", "Engine", "InputCore", "SlateCore", "ProceduralMeshComponent",
-            "OpenWater", "OpenImpostor", "OpenFootpaths"
+            "OpenWater", "OpenImpostor", "OpenFootpaths", "OpenGrass"
         });
     }
 }

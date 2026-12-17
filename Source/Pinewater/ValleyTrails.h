@@ -26,6 +26,9 @@ struct FTrails
     int32 StepIndex = INDEX_NONE;
     double Clock = 0;
     bool bShowRoute = false;
+    bool bGrow = false;
+    bool bWorn = false;
+    double Rest = 0, Age = 0;
 
     void Build(const FValley& Valley);
     void Bind(UMeshComponent* Mesh, UMaterialInterface* Base);
@@ -33,6 +36,7 @@ struct FTrails
     void Start(int32 Fork);
     bool Step(float Seconds);
     void Regrow();
+    void Recover(float Seconds);
     void ToggleRoute();
     void Refresh();
     bool IsWalking() const { return StepIndex != INDEX_NONE; }

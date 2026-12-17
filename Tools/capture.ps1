@@ -13,6 +13,7 @@ $Game=(Resolve-Path -LiteralPath "$PSScriptRoot/..").Path
 $Report="$Game/Saved/Screenshots/Pinewater/$Id"
 if (!(Test-Path -LiteralPath "$Game/Plugins/OpenImpostor/OpenImpostor.uplugin") -or
     !(Test-Path -LiteralPath "$Game/Plugins/OpenFootpaths/OpenFootpaths.uplugin") -or
+    !(Test-Path -LiteralPath "$Game/Plugins/OpenGrass/OpenGrass.uplugin") -or
     !(Test-Path -LiteralPath "$Game/Plugins/OpenWater/OpenWater.uplugin")) {
     throw 'Install dependencies first with python Tools/assemble.py'
 }

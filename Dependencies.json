@@ -33,5 +33,11 @@
     "include": [
       "Plugins/OpenFootpaths/*"
     ]
+  },
+  "OpenGrass": {
+    "commit": "a57c11f0317c8b72679764ed4945894b874e0b95",
+    "include": [
+      "Plugins/OpenGrass/*"
+    ]
   }
 }

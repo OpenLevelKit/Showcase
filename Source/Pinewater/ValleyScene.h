@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "ValleyTrails.h"
+#include "OpenGrassComponent.h"
 
 class ACameraActor;
 class AOpenWaterDomain;
@@ -33,6 +34,12 @@ struct FValley
     UInstancedStaticMeshComponent* NearTrees = nullptr;
     UProceduralMeshComponent* FarTrees = nullptr;
     UMaterialInstanceDynamic* CardMaterial = nullptr;
+    UOpenGrassComponent* Grass = nullptr;
+    EGrassDetail GrassDetail = EGrassDetail::Adaptive;
+    EGrassDetail LastDetail = EGrassDetail::Adaptive;
+    FVector GrassEye = FVector::ZeroVector;
+    int32 GrassWidth = 0;
+    float GrassFov = 0;
     FTrails Trails;
     TArray<FTree> Trees;
     TArray<double> BankAxis, BankHeight;
@@ -49,6 +56,8 @@ struct FValley
     void BuildForest();
     void BuildLandscape();
     void BuildGrasses();
+    void UpdateGrass(int32 ScreenWidth);
+    void SetGrassWind(float Amount);
     void UpdateForest(int32 ScreenWidth);
     void SetHighlight(bool bEnabled);
     void Pulse();

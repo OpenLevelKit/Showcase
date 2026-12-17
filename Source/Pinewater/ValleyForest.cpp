@@ -77,6 +77,7 @@ void FValley::BuildForest()
 void FValley::SetHighlight(bool bEnabled)
 {
     bHighlight = bEnabled;
+    Grass->GetGrassMaterial(true)->SetScalarParameterValue(TEXT("Highlight"), bEnabled ? 1.f : 0.f);
     CardMaterial->SetScalarParameterValue(TEXT("Highlight"), bEnabled ? 1.f : 0.f);
 }
 
