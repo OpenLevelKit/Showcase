@@ -6,6 +6,7 @@ param(
     [string]$EngineRoot=$env:UE_59_ROOT,
     [string]$LocalSources,
     [string]$Python='python',
+    [switch]$KeepStage,
     [switch]$CaptureFrames
 )
 $ErrorActionPreference='Stop'
@@ -70,6 +71,10 @@ Invoke-PinewaterVerification -Command {
         }
     } finally {
         Restore-BuildEnvironment
+    }
+    # Keep only a requested private diagnostic stage. Release artifacts go to the separate output folder.
+    if ($KeepStage) {
+        Copy-Item -LiteralPath "$Work/Shipping/Wasm" -Destination "$Reports/Wasm" -Recurse -ErrorAction Stop
     }
     $Frames=@()
     if ($CaptureFrames) { $Frames='--shots', "$Reports/frames" }

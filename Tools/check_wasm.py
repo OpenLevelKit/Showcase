@@ -11,7 +11,8 @@ from threading import Thread
 import time
 from urllib.parse import urlencode, urlsplit
 
-from check_scene import FAR, NEAR, Failed, change, earth, mint, require, validate_cards, validate_frame, validate_river, validate_trails
+from check_scene import (FAR, MEADOW_PATH, NEAR, Failed, change, earth, grass_mask, mint, require,
+                         validate_cards, validate_frame, validate_river, validate_trails)
 
 
 @contextmanager
@@ -61,7 +62,8 @@ def check_host(engine, base):
     print(f"Passed {len(report['checks'])} Unreal host checks")
 
 
-VIEWS = {"river": [], "pines": ["-ValleyPines"], "lookout": ["-ValleyLookout"], "trails": ["-ValleyTrails"]}
+VIEWS = {"river": [], "pines": ["-ValleyPines"], "lookout": ["-ValleyLookout"], "trails": ["-ValleyTrails"],
+         "meadow": ["-ValleyMeadow"]}
 
 
 def exercise(page, base, scene, tier, shots):
@@ -118,7 +120,7 @@ def exercise(page, base, scene, tier, shots):
 
     def selected(image, view):
         # Each active camera fills its left button margin in mint, away from the text.
-        left = {"river": 402, "pines": 556, "lookout": 710, "trails": 882}[view]
+        left = {"river": 402, "pines": 556, "lookout": 710, "trails": 882, "meadow": 1025}[view]
         r, g, b = ImageStat.Stat(image.crop((left, 1009, left + 6, 1017))).mean
         return g > 150 and g - r > 30 and b > r
 
@@ -149,10 +151,21 @@ def exercise(page, base, scene, tier, shots):
         key("h")
         require(selected(frame(), "river"), "Control bar did not return")
     else:
+        if scene == "meadow":
+            key("a")  # Hold the initial wear for the card comparison.
+            key("b")
+            first = frame()
         key("i")
-        validate_cards(first, snapshot(scene + "-cards"))
+        highlighted = snapshot(scene + "-cards")
+        validate_cards(first, highlighted)
         key("i")
-        require(change(first, frame()) < 6, "Card tint did not clear")
+        # Wind moves the foreground blades. Compare the tint in the distant forest.
+        if scene == "meadow":
+            mask = grass_mask(first, highlighted)
+            delta = ImageStat.Stat(frame().getchannel("B"), mask).mean[0]
+            require(ImageStat.Stat(highlighted.getchannel("B"), mask).mean[0] > delta + 24, "Grass tint did not clear")
+        else:
+            require(change(first, frame()) < 6, "Card tint did not clear")
         if scene == "trails":
             key("t")
             far = snapshot("trail-far")
@@ -192,6 +205,29 @@ def exercise(page, base, scene, tier, shots):
             validate_river(frame())
             key("4")
             require(selected(frame(), "trails"), "Trails key did not restore camera")
+        elif scene == "meadow":
+            key("l")
+            forced = snapshot("meadow-forced")
+            key("i")
+            all_mask = grass_mask(forced, snapshot("meadow-all-tinted"))
+            require(all_mask.histogram()[255] > 1.6 * mask.histogram()[255], "Near grass did not switch to cards")
+            key("i")
+            key("g")
+            key("g")
+            clear = snapshot("meadow-card-growth")
+            require(earth(forced, MEADOW_PATH) > earth(clear, MEADOW_PATH) + 3, "Card path did not recover")
+            key("l")
+            key("b")
+            starting = frame()
+            key("a")
+            page.wait_for_timeout(14200)
+            recovered = snapshot("meadow-growth")
+            require(earth(starting, MEADOW_PATH) > earth(recovered, MEADOW_PATH) + 3,
+                    "Automatic growth did not change the grass")
+            key("4")
+            require(selected(frame(), "trails"), "Meadow to Trails switch failed")
+            key("5")
+            require(selected(frame(), "meadow"), "Meadow key did not restore camera")
         elif scene == "pines":
             page.mouse.move(650, 475)
             page.mouse.down()

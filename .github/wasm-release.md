@@ -1,13 +1,15 @@
-**[Play Pinewater Valley](https://openlevelkit.dev/play/pinewater/)** or host this Unreal Engine 5.9 sample on a local server. One continuous valley combines [OpenWater](https://github.com/OpenLevelKit/OpenWater), [OpenImpostor](https://github.com/OpenLevelKit/OpenImpostor) and [OpenFootpaths](https://github.com/OpenLevelKit/OpenFootpaths). The project source is MIT licensed.
+**[Play Pinewater Valley](https://openlevelkit.dev/play/pinewater/)** or host this Unreal Engine 5.9 sample on a local server. One continuous valley combines [OpenWater](https://github.com/OpenLevelKit/OpenWater), [OpenImpostor](https://github.com/OpenLevelKit/OpenImpostor), [OpenFootpaths](https://github.com/OpenLevelKit/OpenFootpaths) and [OpenGrass](https://github.com/OpenLevelKit/OpenGrass). The project source is MIT licensed.
 
-**New in 0.2** — [start at the trail fork](https://openlevelkit.dev/play/pinewater/?scene=trails) or press **4**. Show the route with **T** and press **G** twice to let the grass grow back. Use **N** or **F** to send eight walkers past the near or far side of the boulder. Watch the chosen route change. Press **X** to clear the field or **B** to reset.
+**New in 0.3** — [start in the meadow](https://openlevelkit.dev/play/pinewater/?scene=meadow) or press **5**. Press **N** to send eight walkers along the near fork. The ground, grass blades and distant cards recover together after a short rest. Press **A** to pause or resume growth. Use **L** to switch between adaptive grass and cards everywhere.
 
-Switch between the river, the pines and the lookout with **1**, **2** and **3**. Press **Space** to glide or use the arrow keys to travel slowly. Drag to look around. Press **I** to see the impostors in amber and **R** to add a ripple. Use **P** to pause the water or **H** to hide the controls.
+[Visit the trail fork](https://openlevelkit.dev/play/pinewater/?scene=trails) or press **4**. Show the route with **T** and press **G** twice to let the grass grow back. Use **N** or **F** to send eight walkers past the near or far side of the boulder. Watch the chosen route change. Press **X** to clear the field or **B** to reset.
 
-This experimental Shipping build uses the portable water solver. Use a current desktop browser with hardware acceleration, WebGPU and BC texture compression. Allow about 135 MB for Forward or 139 MB for Deferred on first play, plus the launcher. The added trail simulation, grass and fourth camera cost less than 164 KB of extra transfer on either renderer.
+Switch between the river, the pines and the lookout with **1**, **2** and **3**. Press **Space** to glide or use the arrow keys to travel slowly. Drag to look around. Press **I** to highlight pine cards in amber and grass cards in blue and **R** to add a ripple. Use **P** to pause the water or **H** to hide the controls.
+
+This experimental Shipping build uses the portable water solver. Use a current desktop browser with hardware acceleration, WebGPU and BC texture compression. Review the download size for the selected renderer before launching.
 
 1. Verify the ZIP using the adjacent SHA-256 file.
 2. Read `Pinewater-Terms.txt` before playing. Keep the compiled Unreal runtime and notices together.
-3. Follow the [serving instructions](https://github.com/OpenLevelKit/Showcase/blob/v0.2.0-wasm.1/Docs/Web.md) to play locally.
+3. Follow the [serving instructions](https://github.com/OpenLevelKit/Showcase/blob/v0.3.0-wasm.1/Docs/Web.md) to play locally.
 
-[Project guide](https://openlevelkit.dev/showcase/) · [Source dependencies](https://github.com/OpenLevelKit/Showcase/blob/v0.2.0-wasm.1/Dependencies.json)
+[Project guide](https://openlevelkit.dev/showcase/) · [Source dependencies](https://github.com/OpenLevelKit/Showcase/blob/v0.3.0-wasm.1/Dependencies.json)
