@@ -7,17 +7,18 @@
 | [River](https://openlevelkit.dev/play/pinewater/?scene=river) | Press R for a ripple. Pause with P, then resume and follow the current. |
 | [Pines](https://openlevelkit.dev/play/pinewater/?scene=pines) | Press I to see which trees use impostors. Move the camera with the left and right arrows. |
 | [Lookout](https://openlevelkit.dev/play/pinewater/?scene=lookout) | Press Space to glide. Watch the counts change as the nearest trees grow on screen. |
+| [Trails](https://openlevelkit.dev/play/pinewater/?scene=trails) | Press T to see the far route, G twice to let the grass recover and N to wear a new path along the near fork. F sends walkers along the far fork. X clears traffic and B restores the initial fork. |
 
-The asset manifest lists approximately 135 MB for Forward or 139 MB for Deferred. The launcher adds a small overhead. The launch script accepts three named views and the engine selects Forward or Deferred. Free-form Unreal query arguments are disabled. This build uses the portable OpenWater simulation on the CPU. WebGPU renders the surface and the forest. Desktop GPU simulation, Lumen, Nanite, editor automation and physical mobile devices are outside this browser test.
+The asset manifest lists 134,734,910 bytes for Forward and 139,042,947 bytes for Deferred, about 135 MB and 139 MB. The launcher adds a small overhead. The new fork adds less than 164 KB to either renderer compared with the first valley build. The launch script accepts four named views and the engine selects Forward or Deferred. Free-form Unreal query arguments are disabled. The CPU runs the portable OpenWater solver and the OpenFootpaths field. WebGPU renders the river, forest and grass. The route is a preview for the current game session. Desktop GPU simulation, Lumen, Nanite, editor automation and physical mobile devices are outside this browser test.
 
 ## Run the downloaded build
 
-Download the two [release files](https://github.com/OpenLevelKit/Showcase/releases/tag/v0.1.0-wasm.1). Use PowerShell, Python and a UE 5.9 installation with Wasm enabled. Set `UE_59_ROOT` to the directory containing `Engine`. In the download folder run the following.
+Download the two [release files](https://github.com/OpenLevelKit/Showcase/releases/tag/v0.2.0-wasm.1). Use PowerShell, Python and a UE 5.9 installation with Wasm enabled. Set `UE_59_ROOT` to the directory containing `Engine`. In the download folder run the following.
 
 ```powershell
-$zip = 'Pinewater-0.1.0-wasm.1-Shipping.zip'
+$zip = 'Pinewater-0.2.0-wasm.1-Shipping.zip'
 $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
-if ((Get-Content Pinewater-0.1.0-wasm.1-SHA256.txt) -cne "$hash  $zip") { throw 'Checksum mismatch' }
+if ((Get-Content Pinewater-0.2.0-wasm.1-SHA256.txt) -cne "$hash  $zip") { throw 'Checksum mismatch' }
 Expand-Archive -LiteralPath $zip -DestinationPath ./pinewater-browser
 python "$env:UE_59_ROOT/Engine/Platforms/Wasm/Build/Tools/web/serve.py" --root ./pinewater-browser/Wasm --bind 127.0.0.1 --port 8080 --immutable
 ```
@@ -38,12 +39,12 @@ $out = Join-Path (Split-Path -Parent $PWD.Path) 'pinewater-release'
 python Tools/package_wasm.py verify --folder $out --engine $env:UE_59_ROOT
 ```
 
-Stop on a failed step. Choose a new external output folder. The build wrapper reads committed inputs and installs the pins in an isolated project. Use `-LocalSources ..` to read pinned Git objects from sibling repositories. It checks the stage, the R2 hosting plan, both browser tiers, the decoded assets in cooked containers, the final archive and its checksum. The temporary workspace is scoped to this run. A protected entry stops cleanup. A verified ZIP and its SHA-256 file remain separate from the local checksum record in `build/`. Keep that record for the release review.
+Stop on a failed step. Choose a new external output folder. The build wrapper reads committed inputs and installs the pins in an isolated project. Use `-LocalSources ..` to read pinned Git objects from sibling repositories. It checks the stage, the R2 hosting plan, both browser tiers, the decoded assets in cooked containers, the final archive and its checksum. Add `-CaptureFrames` to keep browser frames with the private logs under `build/`. The temporary workspace is scoped to this run. A protected entry stops cleanup. A verified ZIP and its SHA-256 file remain separate from the local checksum record in `build/`. Keep that record for the release review.
 
 ## Check a deployment
 
 ```powershell
-$url = 'https://play.openlevelkit.dev/pinewater/v0.1.0-wasm.1/'
+$url = 'https://play.openlevelkit.dev/pinewater/v0.2.0-wasm.1/'
 python Tools/check_wasm.py --engine $env:UE_59_ROOT --url $url --host-only
 python Tools/check_wasm.py --engine $env:UE_59_ROOT --url $url
 ```
@@ -52,6 +53,6 @@ The first check uses Unreal Web Doctor with container hashing. The second opens 
 
 ## Publish a reviewed prerelease
 
-Review the sources, terms, credits, images and checks. The local verifier must pass immediately before uploading. Use the tested commit for the version tag. Create a GitHub draft prerelease titled `Pinewater 0.1.0-wasm.1 for WebGPU` using the exact text in [the notes](../.github/wasm-release.md). Attach only the two verified output files.
+Review the sources, terms, credits, images and checks. The local verifier must pass immediately before uploading. Use the tested commit for the version tag. Create a GitHub draft prerelease titled `Pinewater 0.2.0-wasm.1 for WebGPU` using the exact text in [the notes](../.github/wasm-release.md). Attach only the two verified output files.
 
 Run **Publish Wasm prerelease** on the default branch with the numeric release ID, SHA-256 of the independent checksum file and publishing disabled. The workflow reruns the portable suite and verifies the tag, draft metadata and both downloads. Review the result before explicitly enabling publication. For subsequent versions change the version, tag references, notes, demonstration links and website catalog together.
