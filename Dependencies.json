@@ -29,7 +29,7 @@
     ]
   },
   "OpenFootpaths": {
-    "commit": "d5f35f45bec1781751e24a81624559fc336e7cc9",
+    "commit": "1f773d6cfa8159efec5837337cbd55fe2ddbbb41",
     "include": [
       "Plugins/OpenFootpaths/*"
     ]
