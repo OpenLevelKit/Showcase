@@ -11,6 +11,8 @@ OpenWater's WaterLab provides the converted [Poly Haven CC0 assets](https://poly
 - [River Small Rocks](https://polyhaven.com/a/river_small_rocks)
 - [Monbachtal Riverbank](https://polyhaven.com/a/monbachtal_riverbank)
 
-The browser packaging tools adapt the MIT-licensed [OpenImpostor tools](https://github.com/OpenLevelKit/OpenImpostor/tree/a22b784e3c9ea42aa1e3d1b27ce76d9c8eda6b0d/Tools), including OpenWater's release checks. The same MIT notice covers all three projects.
+The new clearing uses [OpenFootpaths](https://github.com/OpenLevelKit/OpenFootpaths) for the wear mask, grass response and route selection. The walking paths, brush settings and camera are part of this project. The [dependency file](../Dependencies.json) records the exact revisions.
+
+The browser packaging tools adapt the MIT-licensed [OpenImpostor tools](https://github.com/OpenLevelKit/OpenImpostor/tree/a22b784e3c9ea42aa1e3d1b27ce76d9c8eda6b0d/Tools), including OpenWater's release checks. The same MIT notice covers all four projects.
 
 See [WaterLab credits](https://github.com/OpenLevelKit/OpenWater/blob/main/Docs/ThirdParty.md) for the upstream import process.

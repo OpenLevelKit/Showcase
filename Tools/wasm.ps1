@@ -5,7 +5,8 @@ param(
     [string]$SdkRoot=$env:WASM_EMSDK_ROOT,
     [string]$EngineRoot=$env:UE_59_ROOT,
     [string]$LocalSources,
-    [string]$Python='python'
+    [string]$Python='python',
+    [switch]$CaptureFrames
 )
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot/windows_paths.ps1"
@@ -70,7 +71,9 @@ Invoke-PinewaterVerification -Command {
     } finally {
         Restore-BuildEnvironment
     }
+    $Frames=@()
+    if ($CaptureFrames) { $Frames='--shots', "$Reports/frames" }
     & $Python $Package record --stage "$Work/Shipping/Wasm" `
-        --folder $OutputFolder --engine $EngineRoot --sdk $SdkRoot
+        --folder $OutputFolder --engine $EngineRoot --sdk $SdkRoot @Frames
     if ($LASTEXITCODE) { throw 'Wasm verification failed.' }
 }

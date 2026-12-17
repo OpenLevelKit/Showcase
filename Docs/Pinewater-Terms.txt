@@ -12,7 +12,7 @@ To the extent permitted by law, the publisher and Epic disclaim all
 representations, warranties, conditions and liabilities related to the
 Unreal Engine technology included in Pinewater.
 
-The original code of Showcase, OpenWater and OpenImpostor is available
+The original code of Showcase, OpenWater, OpenImpostor and OpenFootpaths is available
 under the MIT license in Showcase-LICENSE.txt. The integrated Poly Haven
 assets are available under CC0 as detailed in ThirdParty.txt. See Wasm/NOTICES.txt and ThirdParty.txt for
 additional notices. Epic's terms for separately licensed Unreal Engine

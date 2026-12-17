@@ -246,7 +246,7 @@ def release_entries(stage, engine, sdk, work):
             "ThirdParty.txt": work / "ThirdParty.txt"}
 
 
-def exercise(stage, root, work):
+def exercise(stage, root, work, shots=None):
     """Run engine checks with the build identity. Scan in the caller's own context too."""
     deploy = root / "Engine/Platforms/Wasm/Build/Tools/deploy"
     child = dict(os.environ, USER="builder", USERNAME="builder")
@@ -254,7 +254,8 @@ def exercise(stage, root, work):
         ("Unreal stage", [deploy / "check_stage.py", stage, "--json", work / "stage.json"]),
         ("R2 hosting", [deploy / "deploy.py", "--stage", stage, "--host", "r2worker",
                             "--prefix", "v" + VERSION, "--out", work / "plan"]),
-        ("WebGPU", [ROOT / "Tools/check_wasm.py", "--stage", stage, "--engine", root]),
+        ("WebGPU", [ROOT / "Tools/check_wasm.py", "--stage", stage, "--engine", root,
+                    *(["--shots", shots] if shots else [])]),
     ]
     for name, command in checks:
         print(f"Checking {name}", flush=True)
@@ -264,7 +265,7 @@ def exercise(stage, root, work):
         require(result.returncode == 0, f"{name} check failed")
 
 
-def record(stage, folder, root, sdk):
+def record(stage, folder, root, sdk, shots=None):
     require(not folder.exists() and not folder.resolve().is_relative_to(ROOT), "use a new external release directory")
     engine = root / "Engine"
     pak = engine / "Binaries/Win64/UnrealPak.exe"
@@ -276,7 +277,7 @@ def record(stage, folder, root, sdk):
     folder.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=folder.parent) as scratch:
         work = Path(scratch)
-        exercise(stage, root, work)
+        exercise(stage, root, work, shots)
         entries = release_entries(stage, engine, sdk, work)
         require(original == {k: file_hash(p) for k, p in inventory(stage).items()}, "stage changed during tests")
         release = work / "release"
@@ -323,6 +324,7 @@ def main():
     build = commands.add_parser("record")
     build.add_argument("--stage", type=Path, required=True)
     build.add_argument("--sdk", type=Path, required=True)
+    build.add_argument("--shots", type=Path, help="Optional private capture directory")
     for cmd in (build, commands.add_parser("verify")):
         cmd.add_argument("--engine", type=Path, required=True)
         cmd.add_argument("--folder", type=Path, required=True)
@@ -330,7 +332,7 @@ def main():
     if args.command == "inputs":
         copy_project(args.project, args.local)
     elif args.command == "record":
-        record(args.stage, args.folder, args.engine, args.sdk)
+        record(args.stage, args.folder, args.engine, args.sdk, args.shots)
     else:
         verify(args.folder, args.engine)
 

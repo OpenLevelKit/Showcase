@@ -11,7 +11,7 @@ from threading import Thread
 import time
 from urllib.parse import urlencode, urlsplit
 
-from check_scene import Failed, change, require, validate_cards, validate_frame, validate_river
+from check_scene import FAR, NEAR, Failed, change, earth, mint, require, validate_cards, validate_frame, validate_river, validate_trails
 
 
 @contextmanager
@@ -61,7 +61,7 @@ def check_host(engine, base):
     print(f"Passed {len(report['checks'])} Unreal host checks")
 
 
-VIEWS = {"river": [], "pines": ["-ValleyPines"], "lookout": ["-ValleyLookout"]}
+VIEWS = {"river": [], "pines": ["-ValleyPines"], "lookout": ["-ValleyLookout"], "trails": ["-ValleyTrails"]}
 
 
 def exercise(page, base, scene, tier, shots):
@@ -118,7 +118,7 @@ def exercise(page, base, scene, tier, shots):
 
     def selected(image, view):
         # Each active camera fills its left button margin in mint, away from the text.
-        left = {"river": 402, "pines": 556, "lookout": 710}[view]
+        left = {"river": 402, "pines": 556, "lookout": 710, "trails": 882}[view]
         r, g, b = ImageStat.Stat(image.crop((left, 1009, left + 6, 1017))).mean
         return g > 150 and g - r > 30 and b > r
 
@@ -128,7 +128,7 @@ def exercise(page, base, scene, tier, shots):
     page.wait_for_timeout(550)
     first = snapshot(scene)
     require(selected(first, scene), "View indicator missing")
-    validate_frame(first)
+    validate_frame(first, trails=scene == "trails")
     if scene == "river":
         validate_river(first)
         key("p")
@@ -153,7 +153,46 @@ def exercise(page, base, scene, tier, shots):
         validate_cards(first, snapshot(scene + "-cards"))
         key("i")
         require(change(first, frame()) < 6, "Card tint did not clear")
-        if scene == "pines":
+        if scene == "trails":
+            key("t")
+            far = snapshot("trail-far")
+            key("t")
+            key("g")
+            key("g")
+            recovered = snapshot("trail-regrown")
+
+            def wait_for_route(rect):
+                end = time.monotonic() + 24
+                while time.monotonic() < end:
+                    if mint(frame(), rect) > 600:
+                        return
+                    page.wait_for_timeout(250)
+                raise Failed("The walking party did not finish on the expected fork")
+
+            # Click the near party, then show the route while it is forming.
+            # The two recovery steps have left both forks below the threshold.
+            page.mouse.click(605, 52, delay=175)
+            page.wait_for_timeout(650)
+            snapshot("trail-walk")
+            key("t")
+            wait_for_route(NEAR)
+            near = snapshot("trail-near")
+            key("t")
+            require(earth(frame(), NEAR) > earth(recovered, NEAR) + 2, "Near walkers left no visible dirt")
+            key("b")
+            reset = snapshot("trail-reset")
+            validate_trails(first, far, recovered, near, reset)
+            key("x")
+            empty = snapshot("trail-clear")
+            require(earth(reset, FAR) > earth(empty, FAR) + 4, "Clear left the field worn")
+            key("f")
+            key("t")
+            wait_for_route(FAR)
+            key("1")
+            validate_river(frame())
+            key("4")
+            require(selected(frame(), "trails"), "Trails key did not restore camera")
+        elif scene == "pines":
             page.mouse.move(650, 475)
             page.mouse.down()
             page.wait_for_timeout(180)

@@ -9,6 +9,7 @@ const script = new vm.Script(fromProject('Content/Pinewater/Web/pinewater.js'))
 test('only known starting views can set game flags', () => {
   for (const [key, expected] of [
     ['river', []], ['pines', ['-ValleyPines']], ['lookout', ['-ValleyLookout']],
+    ['trails', ['-ValleyTrails']], ['trails%20-ValleyPines', []], ['TRAILS', []],
     ['river%20-ValleyPines', []], ['pines%20-ValleyLookout', []], ['constructor', []], ['unknown', []],
   ]) {
     const window = { ue: { shell: { register() {} } } }
