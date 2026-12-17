@@ -25,6 +25,7 @@ private:
     bool bBake = false;
     bool bOverlay = true;
     bool bTour = false;
+    bool bTrails = false;
     bool bPaused = false;
     float Rail = 0;
     float Direction = 1;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ValleyTrails.h"
 
 class ACameraActor;
 class AOpenWaterDomain;
@@ -32,6 +33,7 @@ struct FValley
     UInstancedStaticMeshComponent* NearTrees = nullptr;
     UProceduralMeshComponent* FarTrees = nullptr;
     UMaterialInstanceDynamic* CardMaterial = nullptr;
+    FTrails Trails;
     TArray<FTree> Trees;
     TArray<double> BankAxis, BankHeight;
     double Grade(double X, double Y) const;

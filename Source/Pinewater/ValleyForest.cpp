@@ -33,6 +33,12 @@ void FValley::BuildForest()
     FRandomStream Rand(98017);
     auto Plant = [&](double X, double Y, double Height)
     {
+        // Move an obstructing trunk to the verge without rerolling the forest.
+        if (FTrails::Crosses(X, Y, Height * .14 + 58))
+            Y = (Y < 0 ? -1 : 1) * (850 + .19 * Height);
+        // Give the overlook a clear sightline over the near treetops.
+        if (X > -6020 && X < -2100 && Y > 0)
+            Y = FMath::Max(Y, 826 + .86 * Height + 115 * FMath::Sin(X * .011));
         const double Scale = Height / (2 * Bounds.BoxExtent.Z);
         const FQuat Rotation(FVector::UpVector, Rand.FRand() * UE_TWO_PI);
         const FVector Center(X, Y, Grade(X, Y) + Height * 0.39);

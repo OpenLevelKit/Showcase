@@ -1,4 +1,4 @@
-"""Run in the UE 5.9 editor after -BakePines. Build the two material graphs from the in-memory bake."""
+"""Generate Pinewater materials. Use -TrailsOnly to preserve the reviewed pine atlas and card."""
 
 import unreal as u
 
@@ -78,20 +78,46 @@ return float4(col.rgb / max(col.a, 0.02), alpha);
               (g.node("Constant", r=0.85), props.MP_ROUGHNESS)])
 
 
+def wear(graph):
+    # A commandlet can run before the asset registry has scanned a newly assembled plugin.
+    lookup = u.load_object(None, "/OpenFootpaths/Materials/MF_FootpathWear.MF_FootpathWear")
+    if not lookup:
+        raise RuntimeError("Assemble the pinned OpenFootpaths material first")
+    return edit.create_material_function_call(graph.mat, lookup, -850, 50)
+
+
 def ground():
     g = Graph("M_Bank", two_sided=True)
     stone = assets.load_asset("/Game/WaterLab/Scans/river_small_rocks_D")
-    color = g.shader("Moss and gravel", """
+    color = g.shader("Moss, gravel and worn earth", """
 float3 gravel = Texture2DSample(Stone, StoneSampler, UV).rgb;
 float3 detail = Texture2DSample(Stone, StoneSampler, UV.yx * 0.201 + 0.4).rgb;
-return Tint * (0.4 + 1.65 * gravel + 0.6 * detail);
+float3 bank = Tint * (0.4 + 1.65 * gravel + 0.6 * detail);
+float grain = dot(gravel, float3(.24, .63, .13));
+float edge = saturate(Wear * 5.0) * clamp(1.3 * (grain - .18) + detail.r - .13, -.32, .37);
+float path = smoothstep(.04, .82, Wear + edge);
+float3 dirt = float3(.089, .049, .022) * (.41 + 2.68 * grain + .89 * detail);
+return lerp(bank, dirt, path);
 """, 3, Stone=g.node("TextureObject", texture=stone, sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR),
-                     UV=g.node("TextureCoordinate"), Tint=g.node("VertexColor"))
+                     UV=g.node("TextureCoordinate"), Tint=g.node("VertexColor"), Wear=wear(g))
     g.finish([(color, props.MP_BASE_COLOR), (g.node("Constant", r=0.90), props.MP_ROUGHNESS)])
+
+
+def grass():
+    g = Graph("M_TrailGrass", two_sided=True)
+    settle = g.shader("Settle worn vegetation", """
+float k = smoothstep(.03, .62, Wear);
+return float3(6.0 * Blade.y * k, 0, -(Blade.x + 4.0) * k);
+""", 3, Blade=g.node("TextureCoordinate"), Wear=wear(g))
+    normal = g.shader("Light both blade faces", "return float3(0, 0, Facing);", 3, Facing=g.node("TwoSidedSign"))
+    g.finish([(g.node("VertexColor"), props.MP_BASE_COLOR), (settle, props.MP_WORLD_POSITION_OFFSET),
+              (normal, props.MP_NORMAL), (g.node("Constant", r=.88), props.MP_ROUGHNESS)])
 
 
 if not assets.does_directory_exist(folder):
     assets.make_directory(folder)
-forest()
+if "-TrailsOnly" not in u.SystemLibrary.get_command_line().split():
+    forest()
 ground()
+grass()
 print("PINEWATER_MATERIALS_READY")

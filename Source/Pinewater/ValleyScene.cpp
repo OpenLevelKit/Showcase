@@ -125,6 +125,9 @@ void FValley::Pulse()
 
 void FValley::Step(float Seconds)
 {
+    // A small, explicit shoreline impulse marks the arrival of a walking party.
+    if (Trails.Step(Seconds))
+        Water->AddWaterImpulse(.074f, .568f, 1.45f, 3.f);
     if (bPortable)
         Water->AdvanceWater(Seconds);
     else

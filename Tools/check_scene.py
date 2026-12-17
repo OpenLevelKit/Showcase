@@ -32,10 +32,18 @@ def validate_river(image):
     require(g - r > 12 and b - r > 8 and g > 54, "Water color or coverage outside range")
 
 
-def validate_frame(image):
+def validate_frame(image, *, trails=False):
     require(image.size == (1920, 1080), "Expected a full HD image")
     data = ImageStat.Stat(image.crop((0, 0, 1920, 956)))
-    require(min(data.stddev) > 20 and 30 < sum(data.mean) / 3 < 204, "Missing scene detail or bad exposure")
+    require(30 < sum(data.mean) / 3 < 204, "Bad scene exposure")
+    if trails:
+        # A green overhead clearing has less blue contrast than the horizons.
+        # Also require the river where the two forks meet.
+        r, g, b = ImageStat.Stat(image.crop((1485, 246, 1605, 354))).mean
+        require(min(data.stddev) > 14 and sum(data.stddev) > 60 and min(g, b) > r + 12,
+                "Clearing detail or river inlet missing")
+    else:
+        require(min(data.stddev) > 20, "Missing scene detail")
 
 
 def validate_cards(plain, tinted):
@@ -43,20 +51,48 @@ def validate_cards(plain, tinted):
     require(added > 430 and change(plain, tinted) > .9, "Distant foliage highlight is missing")
 
 
+FAR = (610, 350, 1110, 505)
+NEAR = (610, 585, 1010, 708)
+
+
+def mint(image, rect):
+    # The unlit line is an independent check of route selection, even on WebGPU.
+    return sum(g > 180 and g - r > 54 and b - r > 25 and g > b
+               for r, g, b in struct.iter_unpack("BBB", image.crop(rect).tobytes()))
+
+
+def earth(image, rect):
+    r, g, _ = ImageStat.Stat(image.crop(rect)).mean
+    return r - g
+
+
+def validate_trails(before, far, recovered, near, reset):
+    require(mint(far, FAR) > 700 and mint(far, NEAR) < 120, "Wrong initial trail preview")
+    require(mint(near, NEAR) > 600 and mint(near, FAR) < 120, "No route switch after near walks")
+    require(earth(before, FAR) > earth(recovered, FAR) + 4 and change(before, recovered, FAR) > 5,
+            "Dirt did not fade on the far fork")
+    require(earth(before, NEAR) > earth(recovered, NEAR) + 2, "Missing quieter fork")
+    require(abs(earth(reset, FAR) - earth(before, FAR)) < 3 and mint(reset, FAR) < 120,
+            "Reset did not reproduce the original wear")
+
+
 def check(directory, log, mode):
     text = log.read_text(encoding="utf-8-sig", errors="replace")
+    require(not re.search(r"Log\w+: (?:Error|Fatal):|Failed to compile Material|Ensure condition failed", text),
+            "Check the private game log")
     expected = "128x80 portable" if mode == "portable" else "320x200 resident"
     match = re.search("Pinewater: OpenWater " + expected + r", (\d+) trees", text)
     require(match and int(match[1]) > 1000, "Check water path and forest population")
     count = int(match[1])
     images, totals = {}, {}
     previous = 0
-    for name in ("RiverUI", "River", "RiverCards", "Ripple", "Pines", "PinesCards", "Lookout", "LookoutCards"):
+    for name in ("RiverUI", "River", "RiverCards", "Ripple", "Pines", "PinesCards", "Lookout", "LookoutCards",
+                 "TrailsUI", "Trails", "TrailsCards", "TrailFar", "TrailRegrown", "TrailWalk", "TrailNear", "TrailReset"):
         photo = directory / (name + ".png")
         require(photo.is_file(), f"Missing {name} capture")
         with Image.open(photo) as source:
             images[name] = source.convert("RGB")
-            validate_frame(images[name])
+            validate_frame(images[name], trails=name.startswith("Trail"))
         row = re.search("Pinewater: " + name + r" meshes (\d+) cards (\d+) switches (\d+) water ([\d.]+)", text)
         require(row, f"Missing {name} telemetry")
         meshes, cards, switches, t = row.groups()
@@ -69,13 +105,23 @@ def check(directory, log, mode):
         totals[name] = int(cards)
     require(int(switches) > 150 and totals["Lookout"] > totals["River"] > totals["Pines"],
             "No meaningful mesh/card transitions")
-    for name in ("River", "Lookout", "Pines"):
+    for name in ("River", "Lookout", "Pines", "Trails"):
         require(totals[name] == totals[name + "Cards"], "Highlight changed LOD selection")
         validate_cards(images[name], images[name + "Cards"])
     validate_river(images["River"])
     require(change(images["RiverUI"], images["River"], (0, 985, 1920, 1080)) > 12, "Missing control bar")
     require(change(images["Ripple"], images["River"], (590, 525, 1510, 940)) > 1, "Water is static")
-    print(f"Passed {mode} with {count} trees, {switches} transitions and eight captures")
+    validate_trails(*(images[n] for n in ("Trails", "TrailFar", "TrailRegrown", "TrailNear", "TrailReset")))
+    telemetry = {}
+    for name, far, near, route, party in re.findall(
+            r"Trail test (\w+) far ([\d.]+) near ([\d.]+) selected (-?\d+) party (\d+)", text):
+        telemetry[name] = (float(far), float(near), int(route), int(party))
+    require(set(images).intersection(telemetry) == {key for key in images if key.startswith("Trail")},
+            "Missing trail measurements")
+    require(telemetry["Trails"] == telemetry["TrailReset"] and telemetry["TrailFar"][2] == 0 and
+            max(telemetry["TrailRegrown"][:2]) < .5 and telemetry["TrailWalk"][3] == 8 and
+            telemetry["TrailNear"][1] > 6 and telemetry["TrailNear"][2:] == (1, 0), "Trail replay regression")
+    print(f"Passed {mode} with {count} trees, {switches} transitions and {len(images)} captures")
 
 
 if __name__ == "__main__":

@@ -53,7 +53,13 @@ double Channel(double X)
 double Ground(double X, double Y)
 {
     const double Bank = FMath::Abs(Y - Channel(X)) - 610 - 89 * FMath::Cos(0.0027 * X);
-    const double Margin = FMath::Max(Bank, FMath::Abs(X) - 2230);
+    // A scalloped beach where the trail meets the upstream end of the domain.
+    // Share it with both the water solver and the ground mesh.
+    const double D = Y - 200;
+    const double Beach = FMath::Clamp(.00026 * D * D + 48 * FMath::Sin(D * .011) + 24 * FMath::Sin(D * .022), -80., 105.);
+    const double Shift = Beach * (1 - FMath::SmoothStep(520., 870., FMath::Abs(D))) *
+        FMath::SmoothStep(1620., 2040., -X) * (1 - FMath::SmoothStep(2350., 3010., -X));
+    const double Margin = FMath::Max(Bank, FMath::Abs(X) - 2230 + Shift);
     const double Bed = -98 + 26 * Noise(X * 0.004, Y * 0.004) + 9 * Noise(X * 0.012, Y * 0.012);
     const double Relief = Noise(X * 0.00063, Y * 0.00063);
     double Z = FMath::Max(Bed, 0.48 * FMath::Min(Margin, 130.) + 18 * Relief);
@@ -101,9 +107,18 @@ double FValley::Grade(double X, double Y) const
 
 void FValley::BuildLandscape()
 {
-    constexpr int32 N = 247;
-    for (int32 I = 0; I < N; ++I)
-        BankAxis.Add(GridPoint(2.0 * I / (N - 1) - 1));
+    constexpr int32 BaseResolution = 247;
+    for (int32 I = 0; I < BaseResolution; ++I)
+    {
+        const double Next = GridPoint(2.0 * I / (BaseResolution - 1) - 1);
+        if (Next > -2530 && Next < -1900)
+        {
+            const double Prev = BankAxis.Last();
+            for (int32 J = 1; J < 4; ++J) BankAxis.Add(FMath::Lerp(Prev, Next, J * .25));
+        }
+        BankAxis.Add(Next);
+    }
+    const int32 N = BankAxis.Num();
     TArray<FVector> Points, Normals;
     TArray<FVector2D> UV;
     TArray<FColor> Tint;
@@ -115,7 +130,10 @@ void FValley::BuildLandscape()
         const double H = Ground(X, Y);
         // Keep the separate gravel bed visible beneath the wet surface.
         const bool bChannel = FMath::Abs(X) < 2100 && FMath::Abs(Y - Channel(X)) < 490;
-        const double Z = bChannel ? H - 155 : H - 55 + 62 * FMath::SmoothStep(0., 42., H);
+        const double Shore = FMath::SmoothStep(1860., 2080., -X);
+        const double Lip = FMath::Lerp(H - 55 + 62 * FMath::SmoothStep(0., 42., H),
+            H - 11 + 21 * FMath::SmoothStep(-2., 24., H), Shore);
+        const double Z = bChannel ? H - 155 : Lip;
         BankHeight.Add(Z);
         Points.Emplace(X, Y, Z);
         Normals.Add(FVector(Ground(X - 10, Y) - Ground(X + 10, Y),
@@ -133,10 +151,11 @@ void FValley::BuildLandscape()
             Indices.Append({K - N - 1, K - 1, K, K, K - N, K - N - 1});
         }
     }
+    Trails.Build(*this);
     auto* Hills = NewObject<UProceduralMeshComponent>(Landscape);
     Hills->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    Hills->SetMaterial(0, Load<UMaterialInterface>(TEXT("/Game/Pinewater/M_Bank")));
     Hills->CreateMeshSection(0, Points, Indices, Normals, UV, Tint, {}, false);
+    Trails.Bind(Hills, Load<UMaterialInterface>(TEXT("/Game/Pinewater/M_Bank")));
     Hills->RegisterComponent();
 
     TArray<FProp> Stones, Ferns;
@@ -151,12 +170,19 @@ void FValley::BuildLandscape()
     for (int32 I = 0; I < 4; ++I)
         Ferns.Emplace(Landscape, FString::Printf(TEXT("fern_02_%d"), I), Frond, bPortable);
     FRandomStream Dice(50342);
-    auto Stone = [&](FVector P, double R, double Height)
+    auto Stone = [&](FVector P, double R, double Height, bool bObstacle = false)
     {
         const auto& Rock = Stones[Dice.RandRange(0, Stones.Num() - 1)];
         const FRotator Angle(5, Dice.FRandRange(0, 360), -7);
+        if (!bObstacle && FTrails::Crosses(P.X, P.Y, R + 25)) return;
         const FVector Scale(R / Rock.Bounds.X, R * 0.83 / Rock.Bounds.Y, Height / Rock.Bounds.Z);
         Rock.Batch->AddInstance(FTransform(Angle, P, Scale));
+    };
+    auto Fern = [&](FVector P, FRotator Rotation, double Size)
+    {
+        auto* Batch = Ferns[Dice.RandRange(0, 3)].Batch;
+        if (!FTrails::Crosses(P.X, P.Y, Size * 44))
+            Batch->AddInstance(FTransform(Rotation, P, FVector(Size)));
     };
     for (const auto& B : Shoals)
         Stone(FVector(B.X, B.Y, -47), B.Radius * 1.13, B.Height - 36);
@@ -175,7 +201,7 @@ void FValley::BuildLandscape()
             const double Size = Dice.FRandRange(1, 2.25);
             const FRotator Turn(9, Dice.FRandRange(0, 360), -5);
             const FVector Pos(U, V, FMath::Max(5., Ground(U, V)) + Size * 14);
-            Ferns[Dice.RandRange(0, 3)].Batch->AddInstance(FTransform(Turn, Pos, FVector(Size)));
+            Fern(Pos, Turn, Size);
         }
     }
     for (int32 I = 0; I < 220; ++I)
@@ -207,7 +233,7 @@ void FValley::BuildLandscape()
                 continue;
             const double Size = Dice.FRandRange(2.1, 4.7);
             const FRotator Turn(-4, Dice.FRandRange(0, 360), 14);
-            Ferns[Dice.RandRange(0, 3)].Batch->AddInstance(FTransform(Turn, FVector(U, V, Grade(U, V) + Size * 16), FVector(Size)));
+            Fern(FVector(U, V, Grade(U, V) + Size * 16), Turn, Size);
         }
     }
     // Looser clusters along the clearing leave room for a path.
@@ -227,8 +253,21 @@ void FValley::BuildLandscape()
             const double Size = Dice.FRandRange(0.92, 2.21);
             const FRotator Turn(6, Dice.FRandRange(0, 360), -5);
             const FVector Pos(U, V, Grade(U, V) + Size * 14);
-            Ferns[Dice.RandRange(0, 3)].Batch->AddInstance(FTransform(Turn, Pos, FVector(Size)));
+            Fern(Pos, Turn, Size);
         }
+    }
+    const auto Boulder = FTrails::Rock();
+    const double H = Grade(Boulder.X, Boulder.Y);
+    Stone(FVector(Boulder, H - 22), 174, 172, true);
+    Stone(FVector(Boulder + FVector2D(107, 62), H - 14), 76, 88, true);
+    Stone(FVector(Boulder - FVector2D(134, 42), H - 16), 54, 61, true);
+    for (int32 I = 0; I < 45; ++I)
+    {
+        const double Y = Dice.FRandRange(-500, 820);
+        const double R = Dice.FRandRange(16, 69);
+        if (FMath::Abs(Y - 210) < 91 + R) continue;
+        const double X = -2230 + 51 * FMath::Sin((Y - 200) * .011) + Dice.FRandRange(-90, 92);
+        Stone(FVector(X, Y, Grade(X, Y) - R*.27), R, R*.84, true);
     }
     BuildGrasses();
     FProp Wood(Landscape, TEXT("dead_tree_trunk_02_0"),
@@ -237,8 +276,8 @@ void FValley::BuildLandscape()
     Wood.Batch->RegisterComponent();
     for (const auto& Rock : Stones)
         Rock.Batch->RegisterComponent();
-    for (const auto& Fern : Ferns)
-        Fern.Batch->RegisterComponent();
+    for (const auto& Series : Ferns)
+        Series.Batch->RegisterComponent();
 }
 
 void FValley::BuildGrasses()
@@ -250,18 +289,17 @@ void FValley::BuildGrasses()
     TArray<FVector2D> TexCoords;
     TArray<FColor> Colors;
     TArray<int32> Triangles;
-    for (int32 I = 0; I < 18700; ++I)
+    for (int32 I = 0; I < 30100; ++I)
     {
-        const double X = Scatter.FRandRange(-6220, -2570);
-        const double Y = Scatter.FRandRange(-2130, 2170);
-        const double Edge = FMath::Abs(Y - Channel(X)) + Noise(X * 0.006, Y * 0.006) * 178;
+        const double X = Scatter.FRandRange(-6220, -2330);
+        const double Y = I < 18700 ? Scatter.FRandRange(-2130, 2170) : Scatter.FRandRange(-860, 860);
         const float Patch = FMath::Clamp(0.61 + Noise(X * 0.003, Y * 0.003), 0., 1.);
-        if (Edge < 110 || Scatter.FRand() > 0.3f + Patch)
+        if (Scatter.FRand() > 0.39f + Patch)
             continue;
         const FVector Root(X, Y, Grade(X, Y) - 3);
         const double Size = Scatter.FRandRange(9, 35) * (0.49 + 0.82 * Patch);
-        const auto Tip = FMath::Lerp(FLinearColor(0.12f, 0.22f, 0.053f),
-                                    FLinearColor(0.39f, 0.36f, 0.11f), Patch * Scatter.FRand());
+        const auto Tip = FMath::Lerp(FLinearColor(0.067f, 0.124f, 0.026f),
+                                    FLinearColor(0.27f, 0.25f, 0.062f), Patch * Scatter.FRand());
         for (int32 Blade = 0; Blade < 4; ++Blade)
         {
             const double Heading = Scatter.FRand() * UE_TWO_PI;
@@ -274,7 +312,7 @@ void FValley::BuildGrasses()
             {
                 Colors.Add((Point.Z > Base.Z ? Tip : Tip * 0.42f).ToFColor(false));
                 Normals.Add((Lean * 0.6 + FVector::UpVector).GetSafeNormal());
-                TexCoords.Emplace(Point.X / 130, Point.Y / 130);
+                TexCoords.Emplace(Point.Z - Base.Z, Lean.X);
                 Vertices.Add(Point);
             }
             // Keep the lit side facing up with two-sided bank shading.
@@ -284,8 +322,8 @@ void FValley::BuildGrasses()
     auto* Clearing = NewObject<UProceduralMeshComponent>(Landscape);
     Clearing->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Clearing->SetCastShadow(false);
-    Clearing->SetMaterial(0, Load<UMaterialInterface>(TEXT("/Game/Pinewater/M_Bank")));
     Clearing->CreateMeshSection(0, Vertices, Triangles, Normals, TexCoords, Colors, {}, false);
+    Trails.Bind(Clearing, Load<UMaterialInterface>(TEXT("/Game/Pinewater/M_TrailGrass")));
     Clearing->RegisterComponent();
 }
 } // namespace Pinewater
