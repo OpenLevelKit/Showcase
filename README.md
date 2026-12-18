@@ -23,7 +23,11 @@ A free Unreal Engine 5.9 project that puts the OpenLevelKit plugins in one scene
 
 ### Follow the grass across the river
 
-[Open Meadow](https://openlevelkit.dev/play/pinewater/?scene=meadow) or press **5**. Press **N** for a group of walkers. The grass gives way as they pass. Once they finish, wait three seconds. Wear then halves every five seconds. Press **A** to pause growth. Press **I** and look across the river to see where grass changes to cards. Try **L** to force all 66,017 clumps onto cards, then walk the trail again. The ground, blades and cards share the same wear field.
+[Open Meadow](https://openlevelkit.dev/play/pinewater/?scene=meadow) or press **5**. Press **N** for a group of walkers. The grass gives way as they pass. The preset trail starts to fade after three seconds. For a new group, recovery starts two seconds after the last walker reaches the river. Wear then halves every five seconds. Press **A** to pause or resume growth.
+
+Press **I** and look across the river to see where grass changes to cards. Try **L** to force all 66,017 clumps onto cards, then walk the trail again. The ground, blades and cards share the same wear field.
+
+Press **Space** to glide along the river. Watch the grass and tree counts change as the camera moves. The tour pauses regrowth. Press **5** to return to Meadow and resume it.
 
 | Adaptive grass | Blue grass cards and amber tree impostors |
 | --- | --- |
