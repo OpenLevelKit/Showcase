@@ -372,7 +372,9 @@ void AValleyMode::Capture()
         case 1512: Shot(TEXT("WeatherDeck")); break;
         case 1513: Scene->Weather.Select(Pinewater::ESky::Day); break;
         case 1565: Shot(TEXT("WeatherCleared")); break;
-        case 1572: FPlatformMisc::RequestExit(false); break;
+        case 1566: Scene->SetHighlight(true); break;
+        case 1583: Shot(TEXT("WeatherClearedCards")); break;
+        case 1590: FPlatformMisc::RequestExit(false); break;
         default: break;
     }
 #endif

@@ -2,9 +2,10 @@
 from argparse import ArgumentParser
 from pathlib import Path
 import re
-from statistics import correlation
 import struct
 from PIL import Image, ImageChops, ImageStat
+
+from card_tint import fog_card_error
 
 
 class Failed(Exception):
@@ -29,22 +30,23 @@ def amber(image):
 def validate_fog_cards(plain, tinted, fog, fog_tinted):
     # Fog mixes sky light into the debug colours. Compare the signed colour
     # change at the same trees and grass instead of looking for pure amber.
-    def red_minus_blue(image):
-        band = image.crop((0, 396, 1920, 800)).resize((480, 101), Image.Resampling.BOX)
+    box = (0, 396, 1920, 800)
+    size = (480, 101)
+
+    def samples(region):
+        band = region.resize(size, Image.Resampling.BOX)
         return [r - b for r, _, b in struct.iter_unpack("BBB", band.tobytes())]
 
-    def shifts(before, after):
-        return [b - a for a, b in zip(red_minus_blue(before), red_minus_blue(after))]
-
-    reference, through = shifts(plain, tinted), shifts(fog, fog_tinted)
-    for name, sign in (("pine", 1), ("grass", -1)):
-        mask = [i for i, delta in enumerate(reference) if sign * delta > 50]
-        require(len(mask) > 300, f"Missing {name} reference tint")
-        original = sum(sign * reference[i] for i in mask) / len(mask)
-        observed = sum(sign * through[i] for i in mask) / len(mask)
-        require(3 < observed < .8 * original, f"Expected attenuated {name} tint through fog")
-    # General changes in the light can also warm some pixels and cool others.
-    require(correlation(reference, through) > .5, "Fog highlight moved off the card locations")
+    # A bright branch can clip before its 4x4 average reaches white.
+    # Reject patches with at least two saturated red or blue pixels.
+    region = fog_tinted.crop(box)
+    peak = ImageChops.lighter(region.getchannel("R"), region.getchannel("B"))
+    hits = peak.point(lambda v: 255 if v == 255 else 0).resize(size, Image.Resampling.BOX)
+    clipped = hits.point(lambda v: 255 if v >= 32 else 0).tobytes()
+    error = fog_card_error(samples(plain.crop(box)), samples(tinted.crop(box)),
+                           samples(fog.crop(box)), samples(region), clipped)
+    if error:
+        raise Failed(error)
 
 
 def validate_river(image):
@@ -152,6 +154,7 @@ WEATHER = {
     "WeatherFog": (1403, 0, 16.05), "WeatherFogCards": (1421, 0, 16.05),
     "WeatherDeckFog": (1457, 0, 16.05),
     "WeatherDeck": (1512, 0, 16.05), "WeatherCleared": (1565, 0, 16.05),
+    "WeatherClearedCards": (1583, 0, 16.05),
 }
 
 
@@ -271,11 +274,13 @@ def check(directory, log, mode):
         totals[name] = int(cards)
     require(int(switches) > 150 and totals["Lookout"] > totals["River"] > totals["Pines"],
             "No meaningful mesh/card transitions")
-    for name in ("River", "Lookout", "Pines", "Trails", "Weather"):
+    for name in ("River", "Lookout", "Pines", "Trails", "Weather", "WeatherCleared"):
         require(totals[name] == totals[name + "Cards"], "Highlight changed LOD selection")
         validate_cards(images[name], images[name + "Cards"])
-    require(totals["WeatherFog"] == totals["WeatherFogCards"] == totals["Weather"], "Fog changed LOD selection")
-    validate_fog_cards(images["Weather"], images["WeatherCards"], images["WeatherFog"], images["WeatherFogCards"])
+    require(totals["WeatherFog"] == totals["WeatherFogCards"] == totals["WeatherCleared"] == totals["Weather"],
+            "Fog changed LOD selection")
+    validate_fog_cards(images["WeatherCleared"], images["WeatherClearedCards"],
+                       images["WeatherFog"], images["WeatherFogCards"])
     validate_river(images["River"])
     require(change(images["RiverUI"], images["River"], (0, 985, 1920, 1080)) > 12, "Missing control bar")
     require(change(images["Ripple"], images["River"], (590, 525, 1510, 940)) > 1, "Water is static")
