@@ -12,7 +12,7 @@ import time
 from urllib.parse import urlencode, urlsplit
 
 from check_scene import (FAR, MEADOW_PATH, NEAR, Failed, change, earth, grass_mask, mint, require,
-                         validate_cards, validate_frame, validate_river, validate_trails)
+                         validate_cards, validate_frame, validate_river, validate_trails, validate_weather)
 
 
 @contextmanager
@@ -63,7 +63,7 @@ def check_host(engine, base):
 
 
 VIEWS = {"river": [], "pines": ["-ValleyPines"], "lookout": ["-ValleyLookout"], "trails": ["-ValleyTrails"],
-         "meadow": ["-ValleyMeadow"]}
+         "meadow": ["-ValleyMeadow"], "weather": ["-ValleyWeather"]}
 
 
 def exercise(page, base, scene, tier, shots):
@@ -120,7 +120,7 @@ def exercise(page, base, scene, tier, shots):
 
     def selected(image, view):
         # Each active camera fills its left button margin in mint, away from the text.
-        left = {"river": 402, "pines": 556, "lookout": 710, "trails": 882, "meadow": 1025}[view]
+        left = {"river": 307, "pines": 442, "lookout": 577, "trails": 735, "meadow": 871, "weather": 1023}[view]
         r, g, b = ImageStat.Stat(image.crop((left, 1009, left + 6, 1017))).mean
         return g > 150 and g - r > 30 and b > r
 
@@ -141,7 +141,7 @@ def exercise(page, base, scene, tier, shots):
         key("p")
         moving = snapshot("ripple")
         require(change(still, moving, (530, 645, 1450, 941)) > quiet + .7, "Water did not resume")
-        page.mouse.click(611, 1024, delay=175)
+        page.mouse.click(490, 1024, delay=175)
         page.wait_for_timeout(500)
         require(selected(frame(), "pines"), "Pines button did not select the camera")
         key("1")
@@ -228,6 +228,43 @@ def exercise(page, base, scene, tier, shots):
             require(selected(frame(), "trails"), "Meadow to Trails switch failed")
             key("5")
             require(selected(frame(), "meadow"), "Meadow key did not restore camera")
+        elif scene == "weather":
+            key("e")
+            sheltered = snapshot("weather-shelter")
+            key("e")
+            key("s")
+            sunset = snapshot("weather-sunset")
+            key("n")
+            night = snapshot("weather-night")
+            page.mouse.click(423, 52, delay=175)
+            page.wait_for_timeout(550)
+            daylight = snapshot("weather-day")
+            validate_weather(daylight, first, sheltered, sunset, night)
+            key("f")
+            initial = snapshot("weather-front")
+            # Follow the progress bar rather than assuming a particular frame rate.
+            def progress():
+                return mint(frame(), (0, 103, 1920, 105))
+
+            start = progress()
+            require(450 < start < 1250, "Storm did not start")
+            key("p")
+            paused = progress()
+            page.wait_for_timeout(600)
+            require(abs(progress() - paused) < 10, "Storm did not pause")
+            key("p")
+            page.wait_for_timeout(2600)
+            require(progress() > paused + 50 and change(initial, frame(), (200, 120, 1600, 430)) > 1,
+                    "Storm did not advance")
+            key("w")
+            key("1")
+            require(selected(frame(), "river"), "Could not take rain to the river")
+            snapshot("weather-river")
+            key("6")
+            require(selected(frame(), "weather"), "Weather key did not restore camera")
+            key("d")
+            key("1")
+            validate_river(frame())
         elif scene == "pines":
             page.mouse.move(650, 475)
             page.mouse.down()

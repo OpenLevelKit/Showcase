@@ -62,7 +62,7 @@ Invoke-PinewaterVerification -Command {
             & "$Build\Build.bat" PinewaterEditor Win64 Development $UProject -WaitMutex -MaxParallelActions=6 -NoUBA *> "$Reports/editor.log"
             if ($LASTEXITCODE) { throw 'Windows cook host build failed.' }
 
-            $Cook='-unattended -nopause -nosplash -nullrhi -SkipZenStore -DDC=(InstalledEnginePak,Local)'
+            $Cook='-CustomConfig=CloudLabWeb -unattended -nopause -nosplash -nullrhi -SkipZenStore -DDC=(InstalledEnginePak,Local)'
             & "$Build\RunUAT.bat" BuildCookRun $UProject -platform=Wasm -clientconfig=Shipping -NoP4 -NoCompileEditor `
                 -skipbuild -cook '-map=/Engine/Maps/Entry' -stage -pak -iostore -package -archive `
                 "-archivedirectory=$Work\Shipping" -unattended -nopause -nosplash -utf8output `

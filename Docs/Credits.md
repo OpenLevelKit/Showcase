@@ -13,6 +13,8 @@ OpenWater's WaterLab provides the converted [Poly Haven CC0 assets](https://poly
 
 The clearing uses [OpenFootpaths](https://github.com/OpenLevelKit/OpenFootpaths) for the wear mask and route selection. [OpenGrass](https://github.com/OpenLevelKit/OpenGrass) provides the procedural clumps, octahedral atlas and materials. The valley uses [OpenImpostor](https://github.com/OpenLevelKit/OpenImpostor) to choose grass and tree detail. The walking paths, brush settings and camera are part of this project. The [dependency file](../Dependencies.json) records the exact revisions.
 
-The browser packaging tools adapt the MIT-licensed [OpenImpostor tools](https://github.com/OpenLevelKit/OpenImpostor/tree/a22b784e3c9ea42aa1e3d1b27ce76d9c8eda6b0d/Tools), including OpenWater's release checks. The same MIT notice covers all five projects.
+[OpenClouds](https://github.com/OpenLevelKit/OpenClouds) supplies the volumetric and projected skies, shared weather fields and streaks. The cloud textures are generated from the plugin's own periodic noise. The Weather camera uses the same riverbank environment map and valley assets as the other cameras.
+
+The browser packaging tools adapt the MIT-licensed [OpenImpostor tools](https://github.com/OpenLevelKit/OpenImpostor/tree/a22b784e3c9ea42aa1e3d1b27ce76d9c8eda6b0d/Tools), including OpenWater's release checks. The same MIT notice covers all six projects.
 
 See [WaterLab credits](https://github.com/OpenLevelKit/OpenWater/blob/main/Docs/ThirdParty.md) for the upstream import process.

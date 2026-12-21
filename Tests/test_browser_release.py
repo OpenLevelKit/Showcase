@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Tools"))
 import package_wasm as package
 import publish_release as publish
 from browser_release import ARCHIVE, RECEIPT, checksum_record
+from check_cooked import check_clouds, ContainerError
 from release_check import BLOCK, Policy, Rejected, check_archive
 
 
@@ -25,6 +26,16 @@ class BrowserReleaseTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.policy = Policy(["private-example"])
+
+    def test_web_sky_inventory(self):
+        web = {"m_skyprojection", "t_weather", "m_rain", "m_bank"}
+        check_clouds(web)
+        for missing in web:
+            with self.assertRaises(ContainerError):
+                check_clouds(web - {missing})
+        for desktop in ("t_vapour", "m_cloudvolume", "m_cloudbeer", "m_starfield"):
+            with self.assertRaises(ContainerError):
+                check_clouds(web | {desktop})
 
     def test_private_metadata_and_split_fields(self):
         for data in (b"private-example", "PRIVATE-EXAMPLE".encode("utf-16le"),

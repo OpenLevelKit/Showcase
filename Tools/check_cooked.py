@@ -67,6 +67,7 @@ def check_containers(paths, policy, tool, files):
     data = {p.with_suffix("") for p in paths if p.suffix.lower() == ".ucas"}
     if tables != data:
         raise ContainerError("missing IoStore table or payload")
+    contents = set()
     for path in paths:
         if path.suffix.lower() == ".ucas":
             continue
@@ -102,3 +103,12 @@ def check_containers(paths, policy, tool, files):
                 seen.add(name.casefold())
             if expected != seen:
                 raise ContainerError("incomplete cooked extraction")
+            contents.update(PurePosixPath(name).stem for name in seen)
+    check_clouds(contents)
+
+
+def check_clouds(contents):
+    needed = {"m_skyprojection", "t_weather", "m_rain", "m_bank"}
+    desktop = {"m_starfield", "t_vapour", "m_cloudvolume", "m_cloudbeer"}
+    if not needed <= contents or desktop & contents:
+        raise ContainerError("missing projected assets or unexpected native sky assets in the web cook")
