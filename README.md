@@ -1,6 +1,6 @@
 # Pinewater Valley
 
-A free Unreal Engine 5.9 project that puts the OpenLevelKit plugins in one scene. Follow a river through 1,253 pines and 66,017 grass clumps. Send walkers around a boulder, watch the grass give way and trace the route with the most traffic. Disturb the water and watch individual trees switch between meshes and octahedral impostors as the camera moves.
+A free Unreal Engine 5.9 project that puts the OpenLevelKit plugins in one scene. Follow a rainstorm across a river, 1,253 pines and 66,017 grass clumps. Send walkers around a boulder, watch the grass give way and trace the route with the most traffic. Disturb the water and watch individual trees switch between meshes and octahedral impostors as the camera moves.
 
 [Play in WebGPU](https://openlevelkit.dev/play/pinewater/) · [Compare the cameras](https://openlevelkit.dev/showcase/#pinewater) · [Build the web sample](Docs/Web.md) · [License](LICENSE) · [Credits](Docs/Credits.md)
 
@@ -10,7 +10,7 @@ A free Unreal Engine 5.9 project that puts the OpenLevelKit plugins in one scene
 
 | Control | Action |
 | --- | --- |
-| 1 / 2 / 3 / 4 / 5 | Go to River, Pines, Lookout, Trails or Meadow and reset the viewing direction. |
+| 1 / 2 / 3 / 4 / 5 / 6 | Go to River, Pines, Lookout, Trails, Meadow or Weather and reset the viewing direction. |
 | Space / left and right arrows | Start or stop a glide, or move along the route manually. |
 | Drag / wheel | Look around and zoom. |
 | I | Highlight tree impostors in amber and grass cards in blue. The counters include off-screen plants. |
@@ -20,6 +20,22 @@ A free Unreal Engine 5.9 project that puts the OpenLevelKit plugins in one scene
 | G / T in Trails or Meadow | Advance recovery by 90 seconds or toggle the route through worn ground. |
 | X / B in Trails or Meadow | Clear all traffic or reset to the original fork. |
 | A / L in Trails or Meadow | Toggle automatic growth or switch between adaptive grass and all cards. |
+| D / W / F in Weather | Choose daylight, jump to peak rain or play a travelling storm. |
+| S / N / E in Weather | Switch to sunset or night, or toggle shelter at the camera. |
+
+### Follow rain into the river
+
+[Open Weather](https://openlevelkit.dev/play/pinewater/?scene=weather) or press **6**. Peak rainfall is 36 mm/h. Watch the litre counter, then press **E** for shelter. Near drops stop. The rain curtain and river remain outside. Press **E** again and **F** to watch a storm approach, pass overhead and clear. Try **S** at sunset and **N** at night. The sky follows you when you switch to another camera. Return to **6** and press **D** for daylight.
+
+| Afternoon | Peak rain |
+| --- | --- |
+| ![Clouds in sunlight above the river](Docs/Images/WeatherDay.webp) | ![Rain crosses the river and dampens the banks](Docs/Images/Weather.webp) |
+| **Sunset** | **Night** |
+| ![Warm light on the pines](Docs/Images/WeatherSunset.webp) | ![Stars over the river at night](Docs/Images/WeatherNight.webp) |
+
+The [weather bridge](Source/Pinewater/ValleyWeather.cpp) samples a single point for the whole 48 × 30 metre grid, small beside a cell with a 4.6 km radius. One millimetre on one square metre gives one litre. At 36 mm/h the catchment receives **14.4 litres per simulated second**. The HUD counts applied depth. A gauge holds tiny amounts between deposits, so the counter advances in steps. It counts rain across the grid, including the banks, independently of the river's outlet and inflow.
+
+The travelling storm runs at 32× from 270 weather seconds. The **W** view holds the peak at 990 seconds. Drops, rings and water use their own simulation time. Shadows and mist vary with the weather. Grass responds to wind and wet soil darkens without adding walks to the trail. **P** pauses the water and weather together. The shelter button models exposure at the observer and does not create a roof.
 
 ### Follow the grass across the river
 
@@ -63,12 +79,13 @@ $Game = (Resolve-Path ./Pinewater.uproject).Path
 & "$UE/Engine/Binaries/Win64/UnrealEditor.exe" $Game -game
 ```
 
-For Play In Editor, open `Pinewater.uproject` without `-game` and press Play. The empty Entry map is intentional. The game mode builds the scene when play starts. Use `-ValleyPines`, `-ValleyLookout`, `-ValleyTrails` or `-ValleyMeadow` for a different initial camera, or `-ValleyPortable` to exercise the portable water solver.
+For Play In Editor, open `Pinewater.uproject` without `-game` and press Play. The empty Entry map is intentional. The game mode builds the scene when play starts. Use `-ValleyPines`, `-ValleyLookout`, `-ValleyTrails`, `-ValleyMeadow` or `-ValleyWeather` for a different initial camera, or `-ValleyPortable` to exercise the portable water solver.
 
-The installer fetches only the public [pinned revisions](Dependencies.json) and installs selected Git blobs in ignored project folders. It checks every blob, refuses to overwrite changed files and does not use other checkouts' working copies. Run `python Tools/assemble.py --check` for a read-only check. With all four plugin repositories alongside this checkout, add `--local ..` to either command for offline use. When changing pins, assemble into a fresh checkout to keep local edits and obsolete dependencies separate.
+The installer fetches only the public [pinned revisions](Dependencies.json) and installs selected Git blobs in ignored project folders. It checks every blob, refuses to overwrite changed files and does not use other checkouts' working copies. Run `python Tools/assemble.py --check` for a read-only check. With all five plugin repositories alongside this checkout, add `--local ..` to either command for offline use. When changing pins, assemble into a fresh checkout to keep local edits and obsolete dependencies separate.
 
 ## What each plugin does
 
+- [OpenClouds](https://github.com/OpenLevelKit/OpenClouds) supplies the atmosphere, local rain, sun, moon and wind. Desktop uses a volumetric sky. The web sample uses a projected deck, local storm and a bounded mesh of falling streaks. Both share the forecast. The valley uses a fixed riverbank reflection cube for indirect lighting.
 - [OpenWater](https://github.com/OpenLevelKit/OpenWater) simulates a 48 × 30 metre domain with a shaped bed, obstacles, paired source and drain, wind and impulses. Supported desktop hardware uses a 320 × 200 GPU-resident domain. The project enables Lumen and Nanite on the desktop path. WebGPU uses the 128 × 80 portable CPU solver with a rendered surface and fallback meshes.
 - [OpenImpostor](https://github.com/OpenLevelKit/OpenImpostor) chooses the representation for each tree, selects three full-sphere atlas views and computes their UVs. Nearby trees share an instanced mesh. Distant trees share one batch of two-triangle cards. The [forest code](Source/Pinewater/ValleyForest.cpp) keeps the previous choice between 202 and 235 projected pixels to avoid flickering at the boundary.
 - [OpenFootpaths](https://github.com/OpenLevelKit/OpenFootpaths) shares a 416 × 208 wear mask between the riverbank and grass. The [trail example](Source/Pinewater/ValleyTrails.cpp) uses grounded segments, a disk exclusion at the rock and an on-demand route query. Trails starts with recovery paused for comparison. Meadow starts with growth enabled. [Draw your own path in TrailLab](https://openlevelkit.dev/play/traillab/) or use the desktop editor to capture a spline.
@@ -84,8 +101,9 @@ The pine trees use a precomputed 16 × 16 atlas, a four-pixel gutter and masked 
 | Lookout | 146 | 1,107 | 14,485 | 51,532 |
 | Trails | 253 | 1,000 | 10,696 | 55,321 |
 | Meadow | 324 | 929 | 14,698 | 51,319 |
+| Weather | 88 | 1,165 | 6,751 | 59,266 |
 
-These are full-scene counts in the Windows capture sequence with the default field of view. Viewport width, zoom and the direction you approach from affect the result. With wind stopped, the [image test](Tools/check_scene.py) uses the blue highlight to isolate distant grass pixels and compares adaptive grass to full blades. Mean absolute RGB difference on those pixels was 6.64 out of 255 with resident water and 5.02 in portable preview. This fixed view does not measure popping in motion.
+These are full-scene counts in the Windows capture sequence with the default field of view. Viewport width, zoom and the direction you approach from affect the result. With wind stopped, the [image test](Tools/check_scene.py) uses the blue highlight to isolate distant grass pixels and compares adaptive grass to full blades. Mean absolute RGB difference on those pixels was 7.02 out of 255 with resident water and 5.88 in portable preview. This fixed view does not measure popping in motion.
 
 ## Measuring grass
 
@@ -100,12 +118,12 @@ Run the [paired benchmark](Tools/benchmark_grass.py) after warming shaders with 
 
 | Windows development game | Frame (ms) | Range of run medians (ms) | p95 frame (ms) | GPU (ms) |
 | --- | ---: | ---: | ---: | ---: |
-| D3D12 SM6, full blades | 28.35 | 20.53–40.49 | 37.11 | 27.97 |
-| D3D12 SM6, adaptive | 13.96 | 9.57–16.14 | 19.94 | 13.16 |
-| D3D11 ES3.1 preview, full blades | 3.812 | 2.541–4.045 | 6.799 | 3.407 |
-| D3D11 ES3.1 preview, adaptive | 3.225 | 2.482–3.346 | 5.303 | 2.888 |
+| D3D12 SM6, full blades | 21.250 | 20.765–21.969 | 27.618 | 20.938 |
+| D3D12 SM6, adaptive | 8.302 | 8.284–10.555 | 10.409 | 8.006 |
+| D3D11 ES3.1 preview, full blades | 2.234 | 2.219–2.252 | 2.848 | 2.218 |
+| D3D11 ES3.1 preview, adaptive | 1.668 | 1.619–1.736 | 2.131 | 1.627 |
 
-A fresh camera starts with 17,584 blade clumps and 48,433 cards in adaptive mode. The full plot has 3,472,994 grass triangles with this split and 12,675,264 with blades everywhere, before culling. Adaptive was faster in all four pairs per renderer on this machine, with substantial timing variation under shared load. The smallest portable difference was 0.059 ms. Compare within each renderer because lighting and water settings differ. The comparison holds the grass population fixed. It measures neither the cost of adding grass to an empty valley nor WebGPU performance. Profile masked overdraw, camera movement and active walkers on your own target.
+A fresh camera starts with 17,584 blade clumps and 48,433 cards in adaptive mode. The full plot has 3,472,994 grass triangles with this split and 12,675,264 with blades everywhere, before culling. Adaptive was faster in every pair on this machine. The differences between paired frame medians ranged from 11.093 to 13.673 ms in the resident setup and 0.505 to 0.633 ms in the portable preview. These measurements include OpenClouds in afternoon daylight. Compare within each renderer because lighting and water settings differ. The comparison holds the grass population fixed. It cannot predict the cost of adding grass to an empty valley or performance on WebGPU. Profile masked overdraw, camera movement and active walkers on your own target.
 
 ![Lookout view of the channel and surrounding forest](Docs/Images/Lookout.webp)
 
@@ -117,9 +135,9 @@ node --test Tests/launcher.test.mjs
 ./Tests/verification.ps1
 ```
 
-For Unreal integration tests, assemble the project first and run `./Tools/test_plugins.ps1` with DirectX 12. The current pins provide 40 automation tests across OpenWater, OpenWater Agents, OpenImpostor, OpenFootpaths and OpenGrass. Keep the private report in `Saved/Automation` local.
+For Unreal integration tests, assemble the project first and run `./Tools/test_plugins.ps1` with DirectX 12. The current pins provide 43 automation tests across OpenWater, OpenWater Agents, OpenImpostor, OpenFootpaths, OpenGrass and OpenClouds. Keep the private report in `Saved/Automation` local.
 
-For image tests, install Pillow. Run `./Tools/capture.ps1 -Mode Resident` on a compatible DirectX 12 GPU and `./Tools/capture.ps1 -Mode Portable` for the simulated mobile graphics path. Each run checks 23 frames including full blades, adaptive grass, forced cards, a worn fork, recovery, a fresh route and a reset. It reports the capture folder. A mobile preview is not a physical device test.
+For image tests, install Pillow. Run `./Tools/capture.ps1 -Mode Resident` on a compatible DirectX 12 GPU and `./Tools/capture.ps1 -Mode Portable` for the simulated mobile graphics path. Each run checks 32 frames including full blades, adaptive grass, forced cards, both forks, shelter, sunset, night and a moving storm. It checks that the two peak rain intervals deliver 76.32 litres in 159 simulation steps at 30 Hz, including the pending fraction. Verify deployment on actual hardware separately.
 
 See [integration guidance](AGENTS.md) to update the pins, regenerate the atlas or add a plugin. Keep the same river, forest, clearing and camera route as the integration test grows.
 
