@@ -33,9 +33,9 @@ $Required='OpenImpostor.Blueprint.Selection','OpenWater.Editor.Tools','OpenWater
     'OpenWater.GPU.Resident','OpenWater.GPU.SurfaceReconstruction','OpenWater.Simulation.Conservation'
 $Required+='OpenFootpaths.Runtime.DirtyUpload','OpenFootpaths.Runtime.Walker','OpenFootpaths.Runtime.Persistence','OpenFootpaths.Editor.KeepRoute'
 $Required+='OpenGrass.Runtime.Placement','OpenGrass.Runtime.Transitions'
-$Required+='OpenWater.GPU.Rainfall','OpenClouds.Runtime.Weather','OpenClouds.Runtime.Renderers'
+$Required+='OpenWater.GPU.Rainfall','OpenClouds.Runtime.Weather','OpenClouds.Runtime.Renderers','OpenClouds.Runtime.Optics','OpenClouds.Runtime.EarthLight'
 $Missing=@($Required | Where-Object { $_ -notin $Passed })
-if ($Report.failed -or $Report.notRun -or $Passed.Count -lt 43 -or $Missing.Count) {
+if ($Report.failed -or $Report.notRun -or $Passed.Count -lt 45 -or $Missing.Count) {
     throw 'Missing or failed plugin tests. Inspect the local report in Saved/Automation.'
 }
 "Passed $($Passed.Count) Unreal automation tests across five runtime plugins and editor tools."

@@ -7,6 +7,7 @@
     ['trails', ['Trails', '-ValleyTrails']],
     ['meadow', ['Meadow', '-ValleyMeadow']],
     ['weather', ['Weather', '-ValleyWeather']],
+    ['fog', ['River fog', '-ValleyFog']],
   ])
   const view = new URLSearchParams(location.search).get('scene')
   const [title, ...args] = views.get(view) ?? views.get('river')

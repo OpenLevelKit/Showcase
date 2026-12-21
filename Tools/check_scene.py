@@ -2,6 +2,7 @@
 from argparse import ArgumentParser
 from pathlib import Path
 import re
+from statistics import correlation
 import struct
 from PIL import Image, ImageChops, ImageStat
 
@@ -23,6 +24,27 @@ def change(first, second, rect=(0, 0, 1920, 960)):
 def amber(image):
     pixels = image.crop((0, 0, 1920, 960)).resize((480, 240), Image.Resampling.BOX)
     return sum(r > 195 and r - b > 64 and g > b + 23 for r, g, b in struct.iter_unpack("BBB", pixels.tobytes()))
+
+
+def validate_fog_cards(plain, tinted, fog, fog_tinted):
+    # Fog mixes sky light into the debug colours. Compare the signed colour
+    # change at the same trees and grass instead of looking for pure amber.
+    def red_minus_blue(image):
+        band = image.crop((0, 396, 1920, 800)).resize((480, 101), Image.Resampling.BOX)
+        return [r - b for r, _, b in struct.iter_unpack("BBB", band.tobytes())]
+
+    def shifts(before, after):
+        return [b - a for a, b in zip(red_minus_blue(before), red_minus_blue(after))]
+
+    reference, through = shifts(plain, tinted), shifts(fog, fog_tinted)
+    for name, sign in (("pine", 1), ("grass", -1)):
+        mask = [i for i, delta in enumerate(reference) if sign * delta > 50]
+        require(len(mask) > 300, f"Missing {name} reference tint")
+        original = sum(sign * reference[i] for i in mask) / len(mask)
+        observed = sum(sign * through[i] for i in mask) / len(mask)
+        require(3 < observed < .8 * original, f"Expected attenuated {name} tint through fog")
+    # General changes in the light can also warm some pixels and cool others.
+    require(correlation(reference, through) > .5, "Fog highlight moved off the card locations")
 
 
 def validate_river(image):
@@ -127,6 +149,9 @@ WEATHER = {
     "WeatherShelter": (1134, 36, 16.05), "WeatherSunset": (1190, 0, 18.15),
     "WeatherNight": (1250, 0, 0), "WeatherReturn": (1300, 0, 16.05),
     "WeatherFront": (1350, 36, 16.05),
+    "WeatherFog": (1403, 0, 16.05), "WeatherFogCards": (1421, 0, 16.05),
+    "WeatherDeckFog": (1457, 0, 16.05),
+    "WeatherDeck": (1512, 0, 16.05), "WeatherCleared": (1565, 0, 16.05),
 }
 
 
@@ -144,15 +169,66 @@ def validate_weather(day, storm, shelter, sunset, night):
     require(sum(delta.histogram()[12:]) > 250, "Shelter did not remove the foreground rain")
 
 
+def validate_fog(day, fog, combined, deck, cleared):
+    # Ignore UI, moving water and the very nearest grass. The forest should
+    # lose distance contrast while the riverbank stays recognisable.
+    forest = (170, 450, 1750, 670)
+    sky = (480, 118, 1440, 350)
+    require(change(day, fog, forest) > 10, "No mist over the river")
+    require(change(deck, combined, forest) > 10, "Lost fog under the marine layer")
+    require(change(day, deck, sky) > 9, "No marine layer")
+    require(change(day, cleared, forest) < 10, "River stayed foggy")
+    def contrast_ratio(image, region):
+        clear = ImageStat.Stat(day.crop(region).convert("L")).stddev[0]
+        require(clear > 13, "Missing clear reference contrast")
+        return ImageStat.Stat(image.crop(region).convert("L")).stddev[0] / clear
+
+    # A uniform veil can hide the forest while also losing the nearby rocks.
+    require(contrast_ratio(fog, (210, 755, 1680, 950)) > .65, "Lost river foreground")
+    require(contrast_ratio(fog, (190, 465, 1400, 650)) < .6, "Fog missed the far bank")
+
+    # Direct shadows on the near ferns soften under an opaque deck.
+    # Require diffuse detail to survive and the sun to come back.
+    ferns = (1360, 768, 1840, 910)
+    require(.25 < contrast_ratio(deck, ferns) < .85, "Check overcast light on the bank")
+    require(.85 < contrast_ratio(cleared, ferns) < 1.15, "Daylight did not return on the bank")
+
+
+def validate_light(images, text, resident):
+    rows = re.findall(r"River light (\w+) fog ([01]) transmission ([\d.]+) caustics ([\d.]+) sunVisible ([01])", text)
+    require([r[0] for r in rows] == list(WEATHER), "Missing river light readings")
+    for name, flag, _, _, visible in rows:
+        require(bool(int(visible)) == (resident or "Deck" not in name), "Incorrect directional light state")
+        require(int(flag) == int(name in ("WeatherFog", "WeatherFogCards", "WeatherDeckFog")), "Incorrect fog state")
+    light = {name: (float(t), float(c)) for name, _, t, c, _ in rows}
+    base = light["WeatherDay"][1]
+    for name, (through, strength) in light.items():
+        if "Deck" in name or name == "WeatherNight":
+            require(through < 1.e-5, "Unattenuated sun below deck or at night")
+            if resident:
+                require(strength < .001, "Caustics remained without direct light")
+        elif name.startswith("WeatherFog"):
+            require(abs(through - .5) < .002, "Expected half the beam through riverbank fog")
+            if resident:
+                require(base > .1 and abs(strength-base*through) < .002, "Caustics did not follow the beam")
+        else:
+            require(through == 1, "Unexpected liquid obstruction")
+    if resident:
+        require(abs(light["WeatherCleared"][1]-base) < .002, "Caustics did not recover")
+    validate_fog(*(images[k] for k in ("WeatherDay", "WeatherFog", "WeatherDeckFog",
+                                       "WeatherDeck", "WeatherCleared")))
+    print("Direct transmission at the water", light["WeatherFog"][0], "with fog")
+
+
 def validate_catchment(images, text):
     readings = re.findall(r"Sky test (\w+) rate ([\d.]+) caught ([\d.]+) remainder ([\d.]+) outdoor ([01]) hour ([\d.]+) clock ([\d.]+)", text)
     require([row[0] for row in readings] == list(WEATHER), "Missing weather measurements")
     for name, rate, caught, remainder, outside, hour, clock in readings:
         frame, expected_rate, start = WEATHER[name]
         require(float(rate) == expected_rate and int(outside) == (name != "WeatherShelter"), "Wrong rain at " + name)
-        # Rain spans 1025..1134 at 0x and 1301..1349 at 32x. Read the previous
+        # Rain spans 1025..1134 at 0x and 1301..1350 at 32x. Read the previous
         # step. The 48 x 30 m catchment stays outdoors even under camera shelter.
-        wet_seconds = (min(110, max(0, frame - 1025)) + max(0, frame - 1301)) / 30
+        wet_seconds = (min(110, max(0, frame - 1025)) + min(50, max(0, frame - 1301))) / 30
         if name == "WeatherFront":
             require(abs(float(clock) - (950 + 49*32/30)) < 1.1, "Accelerated storm clock did not advance")
         expected = wet_seconds * 36 / 3600 * 1440
@@ -198,6 +274,8 @@ def check(directory, log, mode):
     for name in ("River", "Lookout", "Pines", "Trails", "Weather"):
         require(totals[name] == totals[name + "Cards"], "Highlight changed LOD selection")
         validate_cards(images[name], images[name + "Cards"])
+    require(totals["WeatherFog"] == totals["WeatherFogCards"] == totals["Weather"], "Fog changed LOD selection")
+    validate_fog_cards(images["Weather"], images["WeatherCards"], images["WeatherFog"], images["WeatherFogCards"])
     validate_river(images["River"])
     require(change(images["RiverUI"], images["River"], (0, 985, 1920, 1080)) > 12, "Missing control bar")
     require(change(images["Ripple"], images["River"], (590, 525, 1510, 940)) > 1, "Water is static")
@@ -208,6 +286,7 @@ def check(directory, log, mode):
         telemetry[name] = (float(far), float(near), int(route), int(party))
     validate_grass(images, text)
     validate_catchment(images, text)
+    validate_light(images, text, mode == "resident")
     require(set(images).intersection(telemetry) == {key for key in images if key.startswith(("Trail", "Meadow"))},
             "Missing trail measurements")
     require(telemetry["Trails"] == telemetry["TrailReset"] and telemetry["TrailFar"][2] == 0 and

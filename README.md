@@ -21,6 +21,7 @@ A free Unreal Engine 5.9 project that puts the OpenLevelKit plugins in one scene
 | X / B in Trails or Meadow | Clear all traffic or reset to the original fork. |
 | A / L in Trails or Meadow | Toggle automatic growth or switch between adaptive grass and all cards. |
 | D / W / F in Weather | Choose daylight, jump to peak rain or play a travelling storm. |
+| M / G in Weather | Select a marine cloud deck or toggle a stationary bank of fog over the river. |
 | S / N / E in Weather | Switch to sunset or night, or toggle shelter at the camera. |
 
 ### Follow rain into the river
@@ -36,6 +37,18 @@ A free Unreal Engine 5.9 project that puts the OpenLevelKit plugins in one scene
 The [weather bridge](Source/Pinewater/ValleyWeather.cpp) samples a single point for the whole 48 × 30 metre grid, small beside a cell with a 4.6 km radius. One millimetre on one square metre gives one litre. At 36 mm/h the catchment receives **14.4 litres per simulated second**. The HUD counts applied depth. A gauge holds tiny amounts between deposits, so the counter advances in steps. It counts rain across the grid, including the banks, independently of the river's outlet and inflow.
 
 The travelling storm runs at 32× from 270 weather seconds. The **W** view holds the peak at 990 seconds. Drops, rings and water use their own simulation time. Shadows and mist vary with the weather. Grass responds to wind and wet soil darkens without adding walks to the trail. **P** pauses the water and weather together. The shelter button models exposure at the observer and does not create a roof.
+
+### Follow light through fog
+
+![Fog above the river with the nearest rocks still visible and the far pines fading out](Docs/Images/WeatherFog.webp)
+
+[Start in river fog](https://openlevelkit.dev/play/pinewater/?scene=fog) or press **6**, **D**, **G**. The **G** control toggles a bank under any sky and preserves the storm clock. With the bank present, the river gets about 50% of the direct beam through the liquid. Press **G** to clear the bank and read 100%. Press **M** for a marine deck. Direct transmission drops below 0.001%, displayed as 0%, while diffuse light still reaches the water. Press **1** to look across the water through the same air. Return with **6**.
+
+[ValleyWeather](Source/Pinewater/ValleyWeather.cpp) places a bank of radius 65 m centred upstream at (−35, −14) metres relative to the sky actor. It rises 28 m above the weather origin. The core has an [optical range](https://github.com/OpenLevelKit/OpenClouds/blob/main/Docs/Visibility.md) of 90 m, an artistic choice corresponding to about 0.14 g/m³ at the default droplet size. **Direct beam** shows the [reference direct sun fraction](https://github.com/OpenLevelKit/OpenClouds/blob/main/Docs/Scattering.md) at the centre of the water grid through liquid fog and marine cloud. The terrain, other artistic clouds and light scattered back into view are separate. On the native resident water path, this factor attenuates focused light on the riverbed. The portable view shows the same reading without the native caustic effect. Neither fog nor a dry overcast adds water to the gauge.
+
+On desktop the native volume casts cloud shadows. The projected sky has no cloud shadow map. Under **M**, all six cameras are below a continuous deck, so the portable valley switches off the directional sun and lights the ground from its fixed riverbank cubemap. Returning to another sky restores both lights to their usual settings. The local fog bank never disables the global sun.
+
+The portable overcast uses 1.5 times the usual ambient scale for this cube and exposure. We compared six settings against the native view, checking the foreground ferns, rocks and distant trees. The tests check that shadows soften without losing detail and that daylight returns. Display contrast depends on exposure and tone mapping. It is separate from the direct transmission reading.
 
 ### Follow the grass across the river
 
@@ -135,9 +148,9 @@ node --test Tests/launcher.test.mjs
 ./Tests/verification.ps1
 ```
 
-For Unreal integration tests, assemble the project first and run `./Tools/test_plugins.ps1` with DirectX 12. The current pins provide 43 automation tests across OpenWater, OpenWater Agents, OpenImpostor, OpenFootpaths, OpenGrass and OpenClouds. Keep the private report in `Saved/Automation` local.
+For Unreal integration tests, assemble the project first and run `./Tools/test_plugins.ps1` with DirectX 12. The current pins provide 45 automation tests across OpenWater, OpenWater Agents, OpenImpostor, OpenFootpaths, OpenGrass and OpenClouds. Keep the private report in `Saved/Automation` local.
 
-For image tests, install Pillow. Run `./Tools/capture.ps1 -Mode Resident` on a compatible DirectX 12 GPU and `./Tools/capture.ps1 -Mode Portable` for the simulated mobile graphics path. Each run checks 32 frames including full blades, adaptive grass, forced cards, both forks, shelter, sunset, night and a moving storm. It checks that the two peak rain intervals deliver 76.32 litres in 159 simulation steps at 30 Hz, including the pending fraction. Verify deployment on actual hardware separately.
+For image tests, install Pillow. Run `./Tools/capture.ps1 -Mode Resident` on a compatible DirectX 12 GPU and `./Tools/capture.ps1 -Mode Portable` for the simulated mobile graphics path. Each run checks 37 frames including full blades, adaptive grass, forced cards, both forks, shelter, sunset, night, a moving storm and a fog bank under different skies. The two peak rain intervals deliver 76.32 litres by the front capture and 76.8 litres after the last wet step at 30 Hz, including the pending fraction. The checks compare the transmitted beam, caustics and return to clear daylight. Under fog they track the weaker tint at the same tree and grass card locations. Verify deployment on actual hardware separately.
 
 See [integration guidance](AGENTS.md) to update the pins, regenerate the atlas or add a plugin. Keep the same river, forest, clearing and camera route as the integration test grows.
 

@@ -1,5 +1,6 @@
 #include "ValleyWeather.h"
 
+#include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/TextureCube.h"
@@ -29,15 +30,45 @@ void FValleyWeather::Select(ESky Next)
     View = Next;
     const bool Storm = View == ESky::Front || View == ESky::Rain;
     FOpenCloudsForecast Forecast;
-    Forecast.Preset = Storm ? EOpenCloudsPreset::StormFront : EOpenCloudsPreset::Cumulus;
+    Forecast.Preset = Storm ? EOpenCloudsPreset::StormFront :
+        View == ESky::Marine ? EOpenCloudsPreset::MarineLayer : EOpenCloudsPreset::Cumulus;
+    // Keep the near bank clear. This cylinder of 90 m core range passes
+    // half the afternoon beam at the river centre, from any camera.
+    Forecast.Liquid.bSurfaceFog = HasFog();
+    Forecast.Liquid.FogBankCentreMetres = FVector2D(-35, -14);
+    Forecast.Liquid.FogBankRadiusMetres = 65;
+    Forecast.Liquid.FogDepthMetres = 28;
+    Forecast.Liquid.FogRangesMetres = {90.};
     // Preserve the original direction over the river in the afternoon.
     Forecast.NorthDegrees = -25.5;
     Forecast.StartHour = View == ESky::Night ? 0 : View == ESky::Sunset ? 18.15 : 16.05;
     Forecast.CoverBias = Storm ? 0 : -.12;
     Forecast.WindMetresPerSecond = Storm ? 11 : 8;
     const double Time = View == ESky::Front ? 270 : View == ESky::Rain ? 990 : 0;
+    // The projection has no cloud shadow map. All six cameras sit below
+    // the opaque marine deck. Light the valley with its riverbank cube
+    // alone in that case. A local fog bank never switches off the sun.
+    if (!Sky->UsesVolume())
+    {
+        const bool Overcast = View == ESky::Marine;
+        Sky->Sun->SetVisibility(!Overcast);
+        Sky->AmbientScale = Overcast ? 1.5f : 1.f;
+    }
     if (!Sky->SetForecast(Forecast, Time) || !Sky->SetRate(View == ESky::Front ? 32 : View == ESky::Rain ? 0 : 1))
         UE_LOG(LogTemp, Fatal, TEXT("Invalid valley forecast"));
+    LastShade = -1;
+}
+
+bool FValleyWeather::HasFog() const
+{
+    return Sky->Forecast.Liquid.bSurfaceFog;
+}
+
+void FValleyWeather::ToggleFog()
+{
+    // The sky reads its inputs each tick, even when paused. Leave the forecast
+    // and drop clocks alone so adding mist never restarts a passing shower.
+    Sky->Forecast.Liquid.bSurfaceFog = !HasFog();
     LastShade = -1;
 }
 
@@ -49,6 +80,7 @@ void FValleyWeather::Update(FValley& Valley, float Seconds, bool bPaused)
     // 48 by 30 metre footprint is small relative to a kilometre-scale cell.
     auto* Water = Valley.Water;
     const auto Sample = Sky->SampleWeather(Water->GetActorLocation());
+    LiquidSun = Sample.LiquidSunTransmission;
     Rate = Sample.RainMmPerHour;
     SolarHour = Sample.SolarHour;
     WeatherSeconds = Sky->WeatherSeconds;
@@ -82,7 +114,9 @@ void FValleyWeather::Update(FValley& Valley, float Seconds, bool bPaused)
     Mist->SetFogInscatteringColor(FLinearColor(.34f+.42f*Dusk,.48f-.13f*Dusk,.59f-.36f*Dusk)*Light);
     const float Wind = float(Sample.WindMetresPerSecond.Length()) / 8.f;
     Valley.SetGrassWind(bStillGrass ? 0.f : Wind*(1+.35f*Rain));
-    const float Beams = Sample.SunDirection.Z > 0 ? .72f*Sun*(1-Shade) : 0;
+    // Focus only the surviving direct beam. The static bank, deck and solar hour
+    // change with controls, which also invalidate the cached shade above.
+    const float Beams = .72f*Sun*(1-Shade)*float(LiquidSun);
     const bool UpdateCaustics = !Valley.bPortable && (FMath::Abs(Water->CausticStrength-Beams)>.015f ||
         (Beams>0 && !Water->SunTravel.Equals(-Sample.SunDirection,.02)) ||
         (Beams==0 && Water->CausticStrength>0));

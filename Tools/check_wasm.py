@@ -12,7 +12,7 @@ import time
 from urllib.parse import urlencode, urlsplit
 
 from check_scene import (FAR, MEADOW_PATH, NEAR, Failed, change, earth, grass_mask, mint, require,
-                         validate_cards, validate_frame, validate_river, validate_trails, validate_weather)
+                         validate_cards, validate_fog, validate_fog_cards, validate_frame, validate_river, validate_trails, validate_weather)
 
 
 @contextmanager
@@ -63,7 +63,7 @@ def check_host(engine, base):
 
 
 VIEWS = {"river": [], "pines": ["-ValleyPines"], "lookout": ["-ValleyLookout"], "trails": ["-ValleyTrails"],
-         "meadow": ["-ValleyMeadow"], "weather": ["-ValleyWeather"]}
+         "meadow": ["-ValleyMeadow"], "weather": ["-ValleyWeather"], "fog": ["-ValleyFog"]}
 
 
 def exercise(page, base, scene, tier, shots):
@@ -127,7 +127,7 @@ def exercise(page, base, scene, tier, shots):
 
     def selected(image, view):
         # Each active camera fills its left button margin in mint, away from the text.
-        left = {"river": 307, "pines": 442, "lookout": 577, "trails": 735, "meadow": 871, "weather": 1023}[view]
+        left = {"river": 307, "pines": 442, "lookout": 577, "trails": 735, "meadow": 871, "weather": 1023, "fog": 1023}[view]
         r, g, b = ImageStat.Stat(image.crop((left, 1009, left + 6, 1017))).mean
         return g > 150 and g - r > 30 and b > r
 
@@ -164,7 +164,8 @@ def exercise(page, base, scene, tier, shots):
             first = frame()
         key("i")
         highlighted = snapshot(scene + "-cards")
-        validate_cards(first, highlighted)
+        if scene != "fog":
+            validate_cards(first, highlighted)
         key("i")
         # Wind moves the foreground blades. Compare the tint in the distant forest.
         if scene == "meadow":
@@ -235,6 +236,32 @@ def exercise(page, base, scene, tier, shots):
             require(selected(frame(), "trails"), "Meadow to Trails switch failed")
             key("5")
             require(selected(frame(), "meadow"), "Meadow key did not restore camera")
+        elif scene == "fog":
+            key("g")
+            clear = snapshot("fog-off")
+            key("i")
+            clear_tint = snapshot("clear-cards")
+            validate_cards(clear, clear_tint)
+            validate_fog_cards(clear, clear_tint, first, highlighted)
+            key("i")
+            key("g")
+            key("m")
+            combined = snapshot("fog-deck")
+            page.mouse.click(1586, 52, delay=150)  # Toggle fog on the weather strip.
+            page.wait_for_timeout(500)
+            deck = snapshot("deck")
+            key("d")
+            validate_fog(clear, first, combined, deck, snapshot("fog-cleared"))
+            key("g")
+            key("1")
+            require(selected(frame(), "river"), "Fog did not travel to river view")
+            river = snapshot("fog-river")
+            key("6")
+            key("g")
+            key("1")
+            dry = snapshot("fog-river-clear")
+            require(change(river, dry, (50, 150, 1650, 600)) > 5, "Fog missing on river camera")
+            validate_river(dry)
         elif scene == "weather":
             key("e")
             sheltered = snapshot("weather-shelter")
