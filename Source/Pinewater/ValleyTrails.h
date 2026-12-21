@@ -5,6 +5,7 @@
 class AOpenFootpathField;
 class UMeshComponent;
 class UMaterialInterface;
+class UMaterialInstanceDynamic;
 
 namespace Pinewater
 {
@@ -19,6 +20,7 @@ struct FTrails
     static bool Crosses(double X, double Y, double Margin);
 
     AOpenFootpathField* Field = nullptr;
+    UMaterialInstanceDynamic* Bank = nullptr;
     TArray<FVector> Walks[2][Party];
     TArray<FVector> Route;
     TArray<FVector> Walkers;
@@ -32,6 +34,7 @@ struct FTrails
 
     void Build(const FValley& Valley);
     void Bind(UMeshComponent* Mesh, UMaterialInterface* Base);
+    void SetWetness(float Amount);
     void Reset(bool bSeed);
     void Start(int32 Fork);
     bool Step(float Seconds);

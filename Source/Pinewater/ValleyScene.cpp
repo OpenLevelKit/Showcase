@@ -2,14 +2,6 @@
 
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
-#include "Components/DirectionalLightComponent.h"
-#include "Components/ExponentialHeightFogComponent.h"
-#include "Components/SkyAtmosphereComponent.h"
-#include "Components/SkyLightComponent.h"
-#include "Engine/DirectionalLight.h"
-#include "Engine/ExponentialHeightFog.h"
-#include "Engine/SkyLight.h"
-#include "Engine/TextureCube.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "OpenWaterDomain.h"
@@ -22,33 +14,6 @@ namespace Pinewater
 {
 namespace
 {
-FVector LightValley(UWorld* World)
-{
-    auto* Air = World->SpawnActor<ASkyAtmosphere>()->GetComponent();
-    Air->SetSkyLuminanceFactor(FLinearColor(1.7f, 2.3f, 2.9f));
-    auto* Sky = World->SpawnActor<ASkyLight>()->GetLightComponent();
-    Sky->SetMobility(EComponentMobility::Movable);
-    Sky->SourceType = SLS_SpecifiedCubemap;
-    Sky->SetCubemap(Load<UTextureCube>(TEXT("/Game/WaterLab/Scans/monbachtal_riverbank")));
-    Sky->SetIntensity(1.17f);
-
-    auto* Sun = CastChecked<UDirectionalLightComponent>(World->SpawnActor<ADirectionalLight>()->GetLightComponent());
-    Sun->SetMobility(EComponentMobility::Movable);
-    Sun->SetAtmosphereSunLight(true);
-    Sun->SetWorldRotation(FRotator(-32, 56, 0));
-    Sun->SetLightColor(FLinearColor(1.0f, 0.82f, 0.59f));
-    Sun->SetLightSourceAngle(1.7f);
-    Sun->SetIntensity(6.4f);
-
-    auto* Mist = World->SpawnActor<AExponentialHeightFog>()->GetComponent();
-    Mist->SetFogDensity(0.025f);
-    Mist->SetFogMaxOpacity(0.92f);
-    Mist->SetFogHeightFalloff(0.12f);
-    Mist->SetFogInscatteringColor(FLinearColor(0.34f, 0.48f, 0.59f));
-    Sky->RecaptureSky();
-    return Sun->GetForwardVector();
-}
-
 constexpr float LengthMetres = 48;
 constexpr float FallLine = 0.072f;
 
@@ -76,7 +41,7 @@ void FValley::Build(UWorld* InWorld, APlayerController* Player)
     if (bPortable)
         WithWater(Water->SetPortableSurface(true), TEXT("portable water"));
 
-    const FVector Sun = LightValley(World);
+    Weather.Build(World, bPortable);
     BuildLandscape();
     BuildForest();
     const int32 Columns = bPortable ? 128 : 320;
@@ -101,12 +66,7 @@ void FValley::Build(UWorld* InWorld, APlayerController* Player)
     }
     WithWater(Water->SetWaterOptics(FLinearColor(0.012f, 0.0033f, 0.0039f),
         FLinearColor(0.00017f, 0.0012f, 0.00135f)), TEXT("water optics"));
-    WithWater(Water->SetWindWaves(0.014f), TEXT("wind"));
-    if (!bPortable)
-    {
-        Water->SetWaterCaustics(Sun, 0.72f);
-        WithWater(Water->AdvanceResident(0), TEXT("GPU surface"));
-    }
+    if (!bPortable) WithWater(Water->AdvanceResident(0), TEXT("GPU surface"));
 #if WITH_EDITOR
     if (FApp::IsUnattended())
     {

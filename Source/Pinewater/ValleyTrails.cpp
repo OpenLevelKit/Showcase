@@ -76,7 +76,13 @@ void FTrails::Build(const FValley& Valley)
 
 void FTrails::Bind(UMeshComponent* Mesh, UMaterialInterface* Base)
 {
-    CheckTrail(Field->BindMaterial(Mesh->CreateDynamicMaterialInstance(0, Base)));
+    Bank = Mesh->CreateDynamicMaterialInstance(0, Base);
+    CheckTrail(Field->BindMaterial(Bank));
+}
+
+void FTrails::SetWetness(float Amount)
+{
+    Bank->SetScalarParameterValue(TEXT("WetBank"), Amount);
 }
 
 void FTrails::Reset(bool bSeed)

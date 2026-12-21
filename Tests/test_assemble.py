@@ -69,8 +69,8 @@ class Assembly(unittest.TestCase):
 
     def test_full_pins_cover_catalog(self):
         pins = json.loads((ROOT / "Dependencies.json").read_bytes())
-        self.assertTrue({"OpenImpostor", "OpenWater", "OpenFootpaths", "OpenGrass"} <= pins.keys())
-        for plugin in ("OpenFootpaths", "OpenGrass"):
+        self.assertTrue({"OpenImpostor", "OpenWater", "OpenFootpaths", "OpenGrass", "OpenClouds"} <= pins.keys())
+        for plugin in ("OpenFootpaths", "OpenGrass", "OpenClouds"):
             self.assertEqual(pins[plugin]["include"], [f"Plugins/{plugin}/*"])
         for name, pin in pins.items():
             assemble.validate_pin(name, pin)

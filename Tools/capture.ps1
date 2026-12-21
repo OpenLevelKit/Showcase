@@ -14,6 +14,7 @@ $Report="$Game/Saved/Screenshots/Pinewater/$Id"
 if (!(Test-Path -LiteralPath "$Game/Plugins/OpenImpostor/OpenImpostor.uplugin") -or
     !(Test-Path -LiteralPath "$Game/Plugins/OpenFootpaths/OpenFootpaths.uplugin") -or
     !(Test-Path -LiteralPath "$Game/Plugins/OpenGrass/OpenGrass.uplugin") -or
+    !(Test-Path -LiteralPath "$Game/Plugins/OpenClouds/OpenClouds.uplugin") -or
     !(Test-Path -LiteralPath "$Game/Plugins/OpenWater/OpenWater.uplugin")) {
     throw 'Install dependencies first with python Tools/assemble.py'
 }
@@ -24,7 +25,7 @@ Invoke-PinewaterBuildPaths -EngineRoot $EngineRoot -ProjectRoot $Game -Command {
     & "$Engine/Engine/Build/BatchFiles/Build.bat" PinewaterEditor Win64 Development "-Project=$File" -WaitMutex -MaxParallelActions=6 -NoUBA *> "$Report/build.log"
     if ($LASTEXITCODE) { throw 'Failed to build PinewaterEditor. See the local capture folder.' }
     # A cold shader cache can otherwise render the engine grid material
-    # for procedurally spawned meshes while the eight-frame suite is running.
+    # for procedurally spawned meshes while the capture suite is running.
     $Overrides='-ini:Engine:[DevOptions.Shaders]:bAllowAsynchronousShaderCompiling=False'
     $Backend=@('-d3d12','-sm6')
     if ($Mode -eq 'Portable') {
@@ -34,7 +35,8 @@ Invoke-PinewaterBuildPaths -EngineRoot $EngineRoot -ProjectRoot $Game -Command {
         $Overrides+=',[SystemSettings]:r.Water.SingleLayer.MobileFallback=1,[SystemSettings]:r.ForceDebugViewModes=2'
     }
     & "$Engine/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" $File -game -RenderOffscreen -windowed `
-        -ForceRes -ResX=1920 -ResY=1080 -NoTextureStreaming -unattended -nosplash -nosound -NoP4 `
+        '-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False' `
+        -UseFixedTimeStep -FPS=30 -ForceRes -ResX=1920 -ResY=1080 -NoTextureStreaming -unattended -nosplash -nosound -NoP4 `
         -NoCrashDialog -NoLiveCoding -seconds=300 "-ValleyCapture=$Id" $Overrides @Backend *> "$Report/editor.log"
     if ($LASTEXITCODE) { throw 'Unreal capture failed.' }
     Copy-Item -LiteralPath "$Project/Saved/Logs/Pinewater.log" -Destination "$Report/game.log"

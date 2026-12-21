@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "ValleyTrails.h"
+#include "ValleyWeather.h"
 #include "OpenGrassComponent.h"
 
 class ACameraActor;
@@ -41,6 +42,7 @@ struct FValley
     int32 GrassWidth = 0;
     float GrassFov = 0;
     FTrails Trails;
+    FValleyWeather Weather;
     TArray<FTree> Trees;
     TArray<double> BankAxis, BankHeight;
     double Grade(double X, double Y) const;

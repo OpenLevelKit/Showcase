@@ -25,8 +25,10 @@ private:
     bool bBake = false;
     bool bOverlay = true;
     bool bTour = false;
-    int32 ClearingView = INDEX_NONE;
-    bool InClearing() const { return ClearingView != INDEX_NONE; }
+    int32 FixedView = INDEX_NONE;
+    bool HasFixedView() const { return FixedView != INDEX_NONE; }
+    bool IsPathView() const { return FixedView == 3 || FixedView == 4; }
+    bool IsWeatherView() const { return FixedView == 5; }
     bool bPaused = false;
     float Rail = 0;
     float Direction = 1;

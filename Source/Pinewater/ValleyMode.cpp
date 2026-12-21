@@ -6,6 +6,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "OpenCloudSky.h"
 #include "OpenWaterDomain.h"
 #include "PineView.h"
 #include "UnrealClient.h"
@@ -23,7 +24,8 @@ const FStop Views[] = {
     {{-380, 90, 500}, {-8260, 405, 598}, 51},
     {{3410, 1790, 2130}, {-1680, 80, 365}, 62},
     {{-4390, 2170, 2940}, {-3630, 90, 180}, 69},
-    {{-5910, 585, 824}, {-2750, -75, 135}, 71}
+    {{-5910, 585, 824}, {-2750, -75, 135}, 71},
+    {{1840, 182, 324}, {-3400, -1280, 1090}, 87}
 };
 
 struct FControl
@@ -34,14 +36,23 @@ struct FControl
     float X, Width;
 };
 const FControl Controls[] = {
-    {EKeys::One, TEXT("1   River"), nullptr, 327, 120},
-    {EKeys::Two, TEXT("2   Pines"), nullptr, 455, 120},
-    {EKeys::Three, TEXT("3   Lookout"), nullptr, 583, 138},
-    {EKeys::Four, TEXT("4   Trails"), nullptr, 729, 110},
-    {EKeys::Five, TEXT("5   Meadow"), nullptr, 847, 124},
-    {EKeys::SpaceBar, TEXT("Space   Glide"), TEXT("Space   Stop"), 979, 136},
+    {EKeys::One, TEXT("1   River"), nullptr, 251, 105},
+    {EKeys::Two, TEXT("2   Pines"), nullptr, 364, 104},
+    {EKeys::Three, TEXT("3   Lookout"), nullptr, 476, 124},
+    {EKeys::Four, TEXT("4   Trails"), nullptr, 608, 105},
+    {EKeys::Five, TEXT("5   Meadow"), nullptr, 721, 119},
+    {EKeys::Six, TEXT("6   Weather"), nullptr, 848, 124},
+    {EKeys::SpaceBar, TEXT("Space   Glide"), TEXT("Space   Stop"), 980, 135},
     {EKeys::I, TEXT("I   Cards"), TEXT("I   Hide tint"), 1123, 115},
     {EKeys::R, TEXT("R   Ripple"), nullptr, 1246, 109}
+};
+const FControl Skies[] = {
+    {EKeys::D, TEXT("D   Day"), nullptr, 300, 116},
+    {EKeys::W, TEXT("W   Rain"), nullptr, 424, 126},
+    {EKeys::F, TEXT("F   Play storm"), nullptr, 558, 160},
+    {EKeys::S, TEXT("S   Sunset"), nullptr, 726, 133},
+    {EKeys::N, TEXT("N   Night"), nullptr, 867, 120},
+    {EKeys::E, TEXT("E   Shelter"), TEXT("E   Step out"), 995, 150}
 };
 const FControl Traffic[] = {
     {EKeys::F, TEXT("F   Far +8"), nullptr, 303, 126},
@@ -78,8 +89,9 @@ void AValleyMode::StartPlay()
 #endif
     Rail = FParse::Param(FCommandLine::Get(), TEXT("ValleyPines")) ? 1 :
         FParse::Param(FCommandLine::Get(), TEXT("ValleyLookout")) ? 2 : 0;
-    if (FParse::Param(FCommandLine::Get(), TEXT("ValleyTrails"))) ClearingView = 3;
-    if (FParse::Param(FCommandLine::Get(), TEXT("ValleyMeadow"))) ClearingView = 4;
+    if (FParse::Param(FCommandLine::Get(), TEXT("ValleyTrails"))) FixedView = 3;
+    if (FParse::Param(FCommandLine::Get(), TEXT("ValleyMeadow"))) FixedView = 4;
+    if (FParse::Param(FCommandLine::Get(), TEXT("ValleyWeather"))) FixedView = 5;
 }
 
 void AValleyMode::Tick(float DeltaSeconds)
@@ -105,9 +117,10 @@ void AValleyMode::Tick(float DeltaSeconds)
     {
         Scene = MakeShared<Pinewater::FValley>();
         Scene->Build(GetWorld(), Player);
-        Scene->Trails.bGrow = ClearingView == 4;
+        Scene->Trails.bGrow = FixedView == 4;
+        if (IsWeatherView()) Scene->Weather.Select(Pinewater::ESky::Rain);
 #if WITH_EDITOR
-        if (!CaptureDir.IsEmpty()) Scene->SetGrassWind(0);
+        Scene->Weather.bStillGrass = !CaptureDir.IsEmpty();
         if (FParse::Param(FCommandLine::Get(), TEXT("GrassBlades")))
             Scene->GrassDetail = EGrassDetail::Blades;
         if (FParse::Param(FCommandLine::Get(), TEXT("GrassStudy")))
@@ -128,17 +141,18 @@ void AValleyMode::Tick(float DeltaSeconds)
     Position();
     Scene->UpdateForest(Width);
     Scene->UpdateGrass(Width);
+    Scene->Weather.Update(*Scene, Seconds, bPaused);
     if (!bPaused)
     {
         Scene->Step(Seconds);
-        if (InClearing()) Scene->Trails.Recover(CaptureDir.IsEmpty() ? DeltaSeconds : Seconds);
+        if (IsPathView()) Scene->Trails.Recover(CaptureDir.IsEmpty() ? DeltaSeconds : Seconds);
     }
 }
 
 void AValleyMode::Position()
 {
-    const auto& A = Views[InClearing() ? ClearingView : (Rail < 1 ? 0 : 1)];
-    const auto& B = Views[InClearing() ? ClearingView : (Rail < 1 ? 1 : 2)];
+    const auto& A = Views[HasFixedView() ? FixedView : (Rail < 1 ? 0 : 1)];
+    const auto& B = Views[HasFixedView() ? FixedView : (Rail < 1 ? 1 : 2)];
     const double T = FMath::SmoothStep(0.f, 1.f, Rail < 1 ? Rail : Rail - 1);
     const FVector Eye = FMath::Lerp(A.Eye, B.Eye, T);
     const FVector Target = FMath::Lerp(A.Target, B.Target, T);
@@ -166,9 +180,11 @@ void AValleyMode::Interact(APlayerController& Player, float Seconds, int32 Width
         if (!Hit(Controls[I], I, Height - 67 * Scale)) continue;
         if (I < UE_ARRAY_COUNT(Views))
         {
-            ClearingView = I >= 3 ? I : INDEX_NONE;
+            FixedView = I >= 3 ? I : INDEX_NONE;
             Scene->Trails.bGrow = I == 4;
-            Rail = InClearing() ? 1 : I;
+            if (IsWeatherView() && Scene->Weather.View == Pinewater::ESky::Day)
+                Scene->Weather.Select(Pinewater::ESky::Rain);
+            Rail = HasFixedView() ? 1 : I;
             Direction = I == 2 ? -1 : 1;
             Zoom = 0;
             Offset = FRotator::ZeroRotator;
@@ -176,13 +192,23 @@ void AValleyMode::Interact(APlayerController& Player, float Seconds, int32 Width
         }
         if (Controls[I].Key == EKeys::SpaceBar)
         {
-            ClearingView = INDEX_NONE;
+            FixedView = INDEX_NONE;
             bTour = !bTour;
         }
         if (Controls[I].Key == EKeys::I) Scene->SetHighlight(!Scene->bHighlight);
         if (Controls[I].Key == EKeys::R) Scene->Pulse();
     }
-    if (InClearing())
+    if (IsWeatherView())
+    {
+        auto& Weather = Scene->Weather;
+        for (int32 I = 0; I < UE_ARRAY_COUNT(Skies); ++I)
+        {
+            if (!Hit(Skies[I], UE_ARRAY_COUNT(Controls)+I, 21*Scale)) continue;
+            if (Skies[I].Key == EKeys::E) Weather.bShelter = !Weather.bShelter;
+            else { bPaused = false; Weather.Select(Pinewater::ESky(I)); }
+        }
+    }
+    if (IsPathView())
     {
         auto& Paths = Scene->Trails;
         for (int32 I = 0; I < UE_ARRAY_COUNT(Traffic); ++I)
@@ -203,14 +229,14 @@ void AValleyMode::Interact(APlayerController& Player, float Seconds, int32 Width
         bPaused = !bPaused;
 
     if (Player.IsInputKeyDown(EKeys::LeftMouseButton) && Mouse.X >= 0 && Old.X >= 0 &&
-        (!bOverlay || (Mouse.Y < Height - 88 * Scale && (!InClearing() || Mouse.Y > 88 * Scale))))
+        (!bOverlay || (Mouse.Y < Height - 88 * Scale && (!HasFixedView() || Mouse.Y > 88 * Scale))))
     {
         Offset.Yaw = FMath::Clamp(Offset.Yaw - (Mouse.X - Old.X) * 0.09 / Scale, -70., 70.);
         Offset.Pitch = FMath::Clamp(Offset.Pitch + (Mouse.Y - Old.Y) * 0.09 / Scale, -24., 25.);
     }
     Zoom = FMath::Clamp(Zoom + (Press(EKeys::MouseScrollDown) - Press(EKeys::MouseScrollUp)) * 4, -25.f, 20.f);
     const int32 Scrub = Player.IsInputKeyDown(EKeys::Right) - Player.IsInputKeyDown(EKeys::Left);
-    if (Scrub) { bTour = false; ClearingView = INDEX_NONE; }
+    if (Scrub) { bTour = false; FixedView = INDEX_NONE; }
     Rail = FMath::Clamp(Rail + Seconds * (bTour ? Direction * 0.12f : Scrub * 0.36f), 0.f, 2.f);
     if (Rail <= 0 || Rail >= 2)
         Direction = Rail <= 0 ? 1 : -1;
@@ -224,7 +250,13 @@ void AValleyMode::Capture()
         const auto G = Scene->Grass->GetGrassCounts();
         UE_LOG(LogTemp, Display, TEXT("Grass test %s tufts %d cards %d tiles %d"), Name, G.Tufts, G.Cards, G.Tiles);
         const auto& Paths = Scene->Trails;
-        if (InClearing())
+        if (IsWeatherView())
+        {
+            const auto& W = Scene->Weather;
+            UE_LOG(LogTemp, Display, TEXT("Sky test %s rate %.2f caught %.4f remainder %.8f outdoor %d hour %.2f clock %.2f"),
+                Name, W.Rate, W.DepositedLitres, W.Gauge.remainderMm, !W.bShelter, W.SolarHour, W.WeatherSeconds);
+        }
+        if (IsPathView())
             UE_LOG(LogTemp, Display, TEXT("Trail test %s far %.2f near %.2f selected %d party %d"),
                 Name, Paths.Trips(0), Paths.Trips(1), Paths.ChosenFork(), Paths.Walkers.Num());
         const auto Stats = Scene->Water->GetWaterStats();
@@ -249,7 +281,7 @@ void AValleyMode::Capture()
         case 174: Shot(TEXT("Lookout")); break;
         case 175: Scene->SetHighlight(true); break;
         case 190: Shot(TEXT("LookoutCards")); break;
-        case 191: Scene->SetHighlight(false); ClearingView = 3; bOverlay = true; break;
+        case 191: Scene->SetHighlight(false); FixedView = 3; bOverlay = true; break;
         case 214: Shot(TEXT("TrailsUI")); break;
         case 215: bOverlay = false; break;
         case 220: Shot(TEXT("Trails")); break;
@@ -265,7 +297,7 @@ void AValleyMode::Capture()
         case 403: Shot(TEXT("TrailNear")); break;
         case 404: Scene->Trails.ToggleRoute(); Scene->Trails.Reset(true); break;
         case 425: Shot(TEXT("TrailReset")); break;
-        case 426: ClearingView = 4; bOverlay = true; break;
+        case 426: FixedView = 4; bOverlay = true; break;
         case 458: Shot(TEXT("MeadowUI")); break;
         case 459: bOverlay = false; break;
         case 467: Shot(TEXT("Meadow")); break;
@@ -283,7 +315,36 @@ void AValleyMode::Capture()
             Scene->GrassDetail = EGrassDetail::Adaptive;
             break;
         case 967: Shot(TEXT("MeadowRecovery")); break;
-        case 974: FPlatformMisc::RequestExit(false); break;
+        case 974:
+            FixedView = 5;
+            Scene->Trails.bGrow = false;
+            Scene->Weather.Select(Pinewater::ESky::Day);
+            break;
+        case 1024: Shot(TEXT("WeatherDay")); break;
+        case 1025: Scene->Weather.Select(Pinewater::ESky::Rain); bOverlay = true; break;
+        case 1077: Shot(TEXT("WeatherUI")); break;
+        case 1078: bOverlay = false; break;
+        case 1085: Shot(TEXT("Weather")); break;
+        case 1086: Scene->SetHighlight(true); break;
+        case 1103: Shot(TEXT("WeatherCards")); break;
+        case 1104: Scene->SetHighlight(false); Scene->Weather.bShelter = true; break;
+        case 1134: Shot(TEXT("WeatherShelter")); break;
+        case 1135:
+            Scene->Weather.bShelter = false;
+            Scene->Weather.Select(Pinewater::ESky::Sunset);
+            break;
+        case 1190: Shot(TEXT("WeatherSunset")); break;
+        case 1191: Scene->Weather.Select(Pinewater::ESky::Night); break;
+        case 1250: Shot(TEXT("WeatherNight")); break;
+        case 1251: Scene->Weather.Select(Pinewater::ESky::Day); break;
+        case 1300: Shot(TEXT("WeatherReturn")); break;
+        case 1301:
+            // Start in the fully wet core and run the same 32x front as the UI.
+            Scene->Weather.Select(Pinewater::ESky::Front);
+            Scene->Weather.Sky->Seek(950.);
+            break;
+        case 1350: Shot(TEXT("WeatherFront")); break;
+        case 1357: FPlatformMisc::RequestExit(false); break;
         default: break;
     }
 #endif
@@ -322,7 +383,7 @@ void AValleyMode::Draw(UCanvas& Canvas) const
     const FLinearColor Warm = FColor(255, 184, 108);
     const FLinearColor Paper = FColor(238, 245, 239);
     const FLinearColor Soft = FColor(174, 202, 201);
-    if (InClearing())
+    if (IsPathView())
     {
         const auto& Paths = Scene->Trails;
         const auto Project = [&](FVector P) { return FVector2D(Canvas.Project(P + FVector(0, 0, 12))); };
@@ -366,16 +427,41 @@ void AValleyMode::Draw(UCanvas& Canvas) const
         }
     }
     if (!bOverlay) return;
+    if (IsWeatherView())
+    {
+        const auto& W = Scene->Weather;
+        const double Top = -Y / S;
+        Box(0, Top, 1600, 88, Ink.CopyWithNewOpacity(.93f));
+        Label(TEXT("Valley weather"), 30, Top+30, 23, Paper, true);
+        const int32 Minutes = int32(60*W.SolarHour);
+        Label(FString::Printf(TEXT("%02d:%02d     /     %.1f mm/h"), Minutes/60, Minutes%60, W.Rate),
+            31, Top+59, 16, Mint, false);
+        for (int32 I = 0; I < UE_ARRAY_COUNT(Skies); ++I)
+        {
+            const auto& Button = Skies[I];
+            const bool Active = Button.Key == EKeys::E ? W.bShelter : I == int32(W.View);
+            const bool Hot = Hover == int32(UE_ARRAY_COUNT(Controls)) + I;
+            Box(Button.X, Top+21, Button.Width, 46, Active ? Mint :
+                FLinearColor(Hot ? FColor(65,93,92) : FColor(37,59,63)));
+            Label(Active && Button.Active ? Button.Active : Button.Text, Button.X + Button.Width*.5,
+                Top+44, 17, Active ? Ink : Paper, true, true);
+        }
+        Label(FString::Printf(TEXT("Rain added   %.1f L"), W.DepositedLitres), 1183, Top+31, 20, Paper, true);
+        Label(W.bShelter ? TEXT("Sheltered view   /   River exposed") : TEXT("48 x 30 m   /   Exposed river grid"),
+            1184, Top+58, 16, Soft, false);
+        if (W.View == Pinewater::ESky::Front)
+            Box(0, Top+85, 1600*FMath::Min(1., W.WeatherSeconds/1800.), 3, Mint);
+    }
     Box(0, 0, 1600, 88, Ink.CopyWithNewOpacity(0.94f));
     Box(0, 0, 1600, 2, Soft.CopyWithNewOpacity(0.24f));
-    if (!InClearing()) Box(0, 0, Rail * 800, 2, Mint);
+    if (!HasFixedView()) Box(0, 0, Rail * 800, 2, Mint);
     Label(TEXT("Pinewater Valley"), 30, 31, 25, Paper, true);
-    Label(TEXT("OpenLevelKit   /   Four plugins"), 31, 60, 13, Mint, false);
+    Label(TEXT("OpenLevelKit   /   Five plugins"), 31, 60, 13, Mint, false);
     for (int32 I = 0; I < UE_ARRAY_COUNT(Controls); ++I)
     {
         const auto& Button = Controls[I];
-        const bool On = I < 3 ? !InClearing() && FMath::IsNearlyEqual(Rail, float(I), 0.02f) :
-            I == ClearingView || (Button.Key == EKeys::SpaceBar && bTour) || (Button.Key == EKeys::I && Scene->bHighlight);
+        const bool On = I < 3 ? !HasFixedView() && FMath::IsNearlyEqual(Rail, float(I), 0.02f) :
+            I == FixedView || (Button.Key == EKeys::SpaceBar && bTour) || (Button.Key == EKeys::I && Scene->bHighlight);
         Box(Button.X, 21, Button.Width, 46, On ? (Button.Key == EKeys::I ? Warm : Mint) :
             FLinearColor(Hover == I ? FColor(65, 93, 92) : FColor(37, 59, 63)));
         Label(On && Button.Active ? Button.Active : Button.Text, Button.X + Button.Width * 0.5,

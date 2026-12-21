@@ -32,9 +32,12 @@ def validate_river(image):
     require(g - r > 12 and b - r > 8 and g > 54, "Water color or coverage outside range")
 
 
-def validate_frame(image, *, trails=False):
+def validate_frame(image, *, trails=False, night=False):
     require(image.size == (1920, 1080), "Expected a full HD image")
     data = ImageStat.Stat(image.crop((0, 0, 1920, 956)))
+    if night:
+        require(3 < sum(data.mean) / 3 < 78 and max(data.stddev) > 5, "Bad night exposure")
+        return
     require(30 < sum(data.mean) / 3 < 204, "Bad scene exposure")
     if trails:
         # A green overhead clearing has less blue contrast than the horizons.
@@ -117,6 +120,50 @@ def validate_grass(images, text):
     print(f"Grass: {total} clumps on {tiles} tiles, {far} impostors. Highlighted pixel RGB MAE {mae:.2f}/255.")
 
 
+WEATHER = {
+    # Frame, rain in mm/h, hour at the start of the forecast.
+    "WeatherDay": (1024, 0, 16.05), "WeatherUI": (1077, 36, 16.05),
+    "Weather": (1085, 36, 16.05), "WeatherCards": (1103, 36, 16.05),
+    "WeatherShelter": (1134, 36, 16.05), "WeatherSunset": (1190, 0, 18.15),
+    "WeatherNight": (1250, 0, 0), "WeatherReturn": (1300, 0, 16.05),
+    "WeatherFront": (1350, 36, 16.05),
+}
+
+
+def validate_weather(day, storm, shelter, sunset, night):
+    visible = (120, 116, 1800, 930)
+    sky = (480, 116, 1440, 348)
+    require(change(day, storm, visible) > 14, "Storm did not darken the valley")
+    require(change(day, sunset, sky) > 15, "Sunset did not change the sky")
+    require(change(day, night, visible) > 40, "Night sky unchanged")
+    require(ImageStat.Stat(day.crop(visible).convert("L")).mean[0] >
+            2 * ImageStat.Stat(night.crop(visible).convert("L")).mean[0], "Night stayed too bright")
+    # On a stationary camera, streaks are the bright thin details that vanish
+    # under cover. Exclude the animated water, control bars and nearby grass.
+    delta = ImageChops.subtract(storm.crop(sky), shelter.crop(sky)).convert("L")
+    require(sum(delta.histogram()[12:]) > 250, "Shelter did not remove the foreground rain")
+
+
+def validate_catchment(images, text):
+    readings = re.findall(r"Sky test (\w+) rate ([\d.]+) caught ([\d.]+) remainder ([\d.]+) outdoor ([01]) hour ([\d.]+) clock ([\d.]+)", text)
+    require([row[0] for row in readings] == list(WEATHER), "Missing weather measurements")
+    for name, rate, caught, remainder, outside, hour, clock in readings:
+        frame, expected_rate, start = WEATHER[name]
+        require(float(rate) == expected_rate and int(outside) == (name != "WeatherShelter"), "Wrong rain at " + name)
+        # Rain spans 1025..1134 at 0x and 1301..1349 at 32x. Read the previous
+        # step. The 48 x 30 m catchment stays outdoors even under camera shelter.
+        wet_seconds = (min(110, max(0, frame - 1025)) + max(0, frame - 1301)) / 30
+        if name == "WeatherFront":
+            require(abs(float(clock) - (950 + 49*32/30)) < 1.1, "Accelerated storm clock did not advance")
+        expected = wet_seconds * 36 / 3600 * 1440
+        require(abs(float(caught) + float(remainder)*1440 - expected) < .001 and
+                0 <= float(remainder) < .003815, "Rain volume mismatch at " + name)
+        require(abs((float(hour) - start + 12) % 24 - 12) < .03, "Solar clock mismatch at " + name)
+    validate_weather(*(images[k] for k in ("WeatherDay", "Weather", "WeatherShelter", "WeatherSunset", "WeatherNight")))
+    require(change(images["WeatherDay"], images["WeatherReturn"]) < 12, "Day did not return")
+    print(f"Storm: {expected:.2f} litres of rain across the catchment including pending depth.")
+
+
 def check(directory, log, mode):
     text = log.read_text(encoding="utf-8-sig", errors="replace")
     require(not re.search(r"Log\w+: (?:Error|Fatal):|Failed to compile Material|Ensure condition failed", text),
@@ -130,12 +177,12 @@ def check(directory, log, mode):
     for name in ("RiverUI", "River", "RiverCards", "Ripple", "Pines", "PinesCards", "Lookout", "LookoutCards",
                  "TrailsUI", "Trails", "TrailsCards", "TrailFar", "TrailRegrown", "TrailWalk", "TrailNear", "TrailReset",
                  "MeadowUI", "Meadow", "MeadowTint", "MeadowBlades", "MeadowCards", "MeadowCardGrowth",
-                 "MeadowRecovery"):
+                 "MeadowRecovery", *WEATHER):
         photo = directory / (name + ".png")
         require(photo.is_file(), f"Missing {name} capture")
         with Image.open(photo) as source:
             images[name] = source.convert("RGB")
-            validate_frame(images[name], trails=name.startswith("Trail"))
+            validate_frame(images[name], trails=name.startswith("Trail"), night=name == "WeatherNight")
         row = re.search("Pinewater: " + name + r" meshes (\d+) cards (\d+) switches (\d+) water ([\d.]+)", text)
         require(row, f"Missing {name} telemetry")
         meshes, cards, switches, t = row.groups()
@@ -148,7 +195,7 @@ def check(directory, log, mode):
         totals[name] = int(cards)
     require(int(switches) > 150 and totals["Lookout"] > totals["River"] > totals["Pines"],
             "No meaningful mesh/card transitions")
-    for name in ("River", "Lookout", "Pines", "Trails"):
+    for name in ("River", "Lookout", "Pines", "Trails", "Weather"):
         require(totals[name] == totals[name + "Cards"], "Highlight changed LOD selection")
         validate_cards(images[name], images[name + "Cards"])
     validate_river(images["River"])
@@ -160,6 +207,7 @@ def check(directory, log, mode):
             r"Trail test (\w+) far ([\d.]+) near ([\d.]+) selected (-?\d+) party (\d+)", text):
         telemetry[name] = (float(far), float(near), int(route), int(party))
     validate_grass(images, text)
+    validate_catchment(images, text)
     require(set(images).intersection(telemetry) == {key for key in images if key.startswith(("Trail", "Meadow"))},
             "Missing trail measurements")
     require(telemetry["Trails"] == telemetry["TrailReset"] and telemetry["TrailFar"][2] == 0 and

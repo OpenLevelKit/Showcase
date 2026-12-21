@@ -89,6 +89,7 @@ def wear(graph):
 def ground():
     g = Graph("M_Bank", two_sided=True)
     stone = assets.load_asset("/Game/WaterLab/Scans/river_small_rocks_D")
+    wet = g.node("ScalarParameter", parameter_name="WetBank", default_value=0.0)
     color = g.shader("Moss, gravel and worn earth", """
 float3 gravel = Texture2DSample(Stone, StoneSampler, UV).rgb;
 float3 detail = Texture2DSample(Stone, StoneSampler, UV.yx * 0.201 + 0.4).rgb;
@@ -97,10 +98,15 @@ float grain = dot(gravel, float3(.24, .63, .13));
 float edge = saturate(Wear * 5.0) * clamp(1.3 * (grain - .18) + detail.r - .13, -.32, .37);
 float path = smoothstep(.04, .82, Wear + edge);
 float3 dirt = float3(.089, .049, .022) * (.41 + 2.68 * grain + .89 * detail);
-return lerp(bank, dirt, path);
+// Rain darkens the path optically without writing to the wear field.
+float damp = Wet * (1.0 - smoothstep(.18,.45,Tint.b));
+return lerp(bank, dirt, path) * (1.0 - damp*(.22+.26*path));
 """, 3, Stone=g.node("TextureObject", texture=stone, sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR),
-                     UV=g.node("TextureCoordinate"), Tint=g.node("VertexColor"), Wear=wear(g))
-    g.finish([(color, props.MP_BASE_COLOR), (g.node("Constant", r=0.90), props.MP_ROUGHNESS)])
+                     UV=g.node("TextureCoordinate"), Tint=g.node("VertexColor"), Wear=wear(g), Wet=wet)
+    rough = g.node("LinearInterpolate", const_a=.90, const_b=.48)
+    if not edit.connect_material_expressions(wet, "", rough, "Alpha"):
+        raise RuntimeError("Wet bank roughness")
+    g.finish([(color, props.MP_BASE_COLOR), (rough, props.MP_ROUGHNESS)])
 
 
 if not assets.does_directory_exist(folder):
