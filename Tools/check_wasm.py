@@ -96,6 +96,13 @@ def exercise(page, base, scene, tier, shots):
     require(page.evaluate("crossOriginIsolated && !!navigator.gpu"), "Missing isolation or WebGPU")
     page.wait_for_function("Object.keys(window.labEvents).length === 2", timeout=180000)
     page.locator("#cover").wait_for(state="hidden", timeout=30000)
+    # Edge shows a temporary Chrome recommendation over the sky. Dismiss just
+    # this hint before comparing frames, preserving all real engine warnings.
+    hint = page.locator("#toast").filter(has_text="plays best in Chrome")
+    if hint.is_visible():
+        hint.locator("#toast-close").click()
+        hint.wait_for(state="hidden", timeout=3000)
+        page.locator("#canvas").focus()
     require(page.evaluate("window.ueExtraArgs") == flags, "Incorrect launcher flags")
     require(page.locator('meta[name="ue-query-args"]').get_attribute("content") == "off", "Unsafe arguments")
     require(tiers == {tier}, "Wrong tier or silent fallback")
