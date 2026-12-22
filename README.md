@@ -22,6 +22,7 @@ A free Unreal Engine 5.9 project that puts the OpenLevelKit plugins in one scene
 | A / L in Trails or Meadow | Toggle automatic growth or switch between adaptive grass and all cards. |
 | D / W / F in Weather | Choose daylight, jump to peak rain or play a travelling storm. |
 | M / G in Weather | Select a marine cloud deck or toggle a stationary bank of fog over the river. |
+| C in Weather | Break the cloud cover. Sunlight and shade cross the valley. |
 | S / N / E in Weather | Switch to sunset or night, or toggle shelter at the camera. |
 
 ### Follow rain into the river
@@ -49,6 +50,12 @@ The travelling storm runs at 32× from 270 weather seconds. The **W** view holds
 On desktop the native volume casts cloud shadows. The projected sky has no cloud shadow map. Under **M**, all six cameras are below a continuous deck, so the portable valley switches off the directional sun and lights the ground from its fixed riverbank cubemap. Returning to another sky restores both lights to their usual settings. The local fog bank never disables the global sun.
 
 The portable overcast uses 1.5 times the usual ambient scale for this cube and exposure. We compared six settings against the native view, checking the foreground ferns, rocks and distant trees. The tests check that shadows soften without losing detail and that daylight returns. Display contrast depends on exposure and tone mapping. It is separate from the direct transmission reading.
+
+### Watch cloud shadows cross the valley
+
+Press **6**, then **C**. The deck breaks up, shafts show in the haze and patches of sunlight move over the river, trees and grass. The first gap arrives about ten seconds later. Weather runs at 4×, so the 8 m/s wind carries the shadows at 32 m/s. **Direct beam** shows how much sunlight reaches the centre of the river through the clouds. Turn on **G** to add fog to the same beam. Press **3** or **4** to see the pattern on the ground from higher up. The game argument `-ValleyBroken` starts here.
+
+[ValleyWeather](Source/Pinewater/ValleyWeather.cpp) asks for a deck with a base at 1,200 m, a depth of 350 m and 60% cover, repeating every 7,000 m, with a 20 km haze range. It is 17:00, and north is turned to bring the sun over the trees. The clouds, the light on the ground, the shafts and the reading come from [one field in OpenClouds](https://github.com/OpenLevelKit/OpenClouds/blob/main/Docs/BrokenClouds.md). The desktop caustics use the reading at the river centre, so the whole 48 × 30 metre grid brightens and dims together. The river surface takes the moving shadow through `r.SingleLayerWater.UsesLightFunctionAtlas` in the project settings. This light covers a window of 3,200 m around the camera.
 
 ### Follow the grass across the river
 
@@ -150,7 +157,7 @@ node --test Tests/launcher.test.mjs
 
 For Unreal integration tests, assemble the project first and run `./Tools/test_plugins.ps1` with DirectX 12. The current pins provide 45 automation tests across OpenWater, OpenWater Agents, OpenImpostor, OpenFootpaths, OpenGrass and OpenClouds. Keep the private report in `Saved/Automation` local.
 
-For image tests, install Pillow. Run `./Tools/capture.ps1 -Mode Resident` on a compatible DirectX 12 GPU and `./Tools/capture.ps1 -Mode Portable` for the simulated mobile graphics path. Each run checks 38 frames including full blades, adaptive grass, forced cards, both forks, shelter, sunset, night, a moving storm and a fog bank under different skies. The two peak rain intervals deliver 76.32 litres by the front capture and 76.8 litres after the last wet step at 30 Hz, including the pending fraction. The checks compare the transmitted beam, caustics and return to clear daylight. The fog test compares amber pines and blue grass against paired clear daylight views. At least three quarters of the patches for each plant group must still show that tint through fog at a reduced strength. Saturated highlights cannot count toward that minimum. Verify deployment on actual hardware separately.
+For image tests, install Pillow. Run `./Tools/capture.ps1 -Mode Resident` on a compatible DirectX 12 GPU and `./Tools/capture.ps1 -Mode Portable` for the simulated mobile graphics path. Each run checks 43 frames including full blades, adaptive grass, forced cards, both forks, shelter, sunset, night, a moving storm and a fog bank under different skies. The two peak rain intervals deliver 76.32 litres by the front capture and 76.8 litres after the last wet step at 30 Hz, including the pending fraction. The checks compare the transmitted beam, caustics and return to clear daylight. The fog test compares amber pines and blue grass against paired clear daylight views. At least three quarters of the patches for each plant group must still show that tint through fog at a reduced strength. Saturated highlights cannot count toward that minimum. Verify deployment on actual hardware separately.
 
 See [integration guidance](AGENTS.md) to update the pins, regenerate the atlas or add a plugin. Keep the same river, forest, clearing and camera route as the integration test grows.
 

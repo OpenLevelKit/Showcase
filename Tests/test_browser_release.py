@@ -28,12 +28,14 @@ class BrowserReleaseTests(unittest.TestCase):
         self.policy = Policy(["private-example"])
 
     def test_web_sky_inventory(self):
-        web = {"m_skyprojection", "t_weather", "m_rain", "m_liquidpath", "m_bank"}
+        web = {"m_skyprojection", "t_weather", "m_rain", "m_liquidpath", "m_bank",
+               "m_brokensky", "m_sunwindow", "m_sunshafts"}
         check_clouds(web)
         for missing in web:
             with self.assertRaises(ContainerError):
                 check_clouds(web - {missing})
-        for desktop in ("t_vapour", "m_cloudvolume", "m_cloudbeer", "m_starfield", "m_earthsky"):
+        for desktop in ("t_vapour", "m_cloudvolume", "m_cloudbeer", "m_starfield", "m_earthsky",
+                        "pinewater/plugins/openclouds/content/native/m_sunshafts"):
             with self.assertRaises(ContainerError):
                 check_clouds(web | {desktop})
 

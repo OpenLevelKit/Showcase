@@ -103,12 +103,16 @@ def check_containers(paths, policy, tool, files):
                 seen.add(name.casefold())
             if expected != seen:
                 raise ContainerError("incomplete cooked extraction")
-            contents.update(PurePosixPath(name).stem for name in seen)
+            contents.update(PurePosixPath(name).with_suffix("").as_posix() for name in seen)
     check_clouds(contents)
 
 
 def check_clouds(contents):
-    needed = {"m_skyprojection", "t_weather", "m_rain", "m_liquidpath", "m_bank"}
+    names = {name.rsplit("/", 1)[-1] for name in contents}
+    needed = {"m_skyprojection", "t_weather", "m_rain", "m_liquidpath", "m_bank",
+              "m_brokensky", "m_sunwindow", "m_sunshafts"}
     desktop = {"m_earthsky", "m_starfield", "t_vapour", "m_cloudvolume", "m_cloudbeer"}
-    if not needed <= contents or desktop & contents:
+    # Both folders hold an M_SunShafts, so also reject the desktop one by path.
+    native = any("openclouds/content/native/" in name for name in contents)
+    if not needed <= names or desktop & names or native:
         raise ContainerError("missing projected assets or unexpected native sky assets in the web cook")

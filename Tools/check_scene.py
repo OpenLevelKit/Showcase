@@ -3,7 +3,7 @@ from argparse import ArgumentParser
 from pathlib import Path
 import re
 import struct
-from PIL import Image, ImageChops, ImageStat
+from PIL import Image, ImageChops, ImageFilter, ImageStat
 
 from card_tint import fog_card_error
 
@@ -155,6 +155,8 @@ WEATHER = {
     "WeatherDeckFog": (1457, 0, 16.05),
     "WeatherDeck": (1512, 0, 16.05), "WeatherCleared": (1565, 0, 16.05),
     "WeatherClearedCards": (1583, 0, 16.05),
+    "WeatherBroken": (1645, 0, 17), "WeatherBrokenSun": (1695, 0, 17), "WeatherBrokenShade": (1745, 0, 17),
+    "WeatherBrokenDeck": (1795, 0, 16.05), "WeatherBrokenCleared": (1855, 0, 16.05),
 }
 
 
@@ -214,12 +216,34 @@ def validate_light(images, text, resident):
             require(abs(through - .5) < .002, "Expected half the beam through riverbank fog")
             if resident:
                 require(base > .1 and abs(strength-base*through) < .002, "Caustics did not follow the beam")
+        elif name == "WeatherBroken":
+            require(0 <= through <= 1 and (not resident or abs(strength-base*through) < .02), "Caustics missed the gap")
+        elif name == "WeatherBrokenShade":
+            require(through < .03 and (not resident or strength < .02*base+.016), "River should be in cloud shade")
+        elif name == "WeatherBrokenSun":
+            require(through > .97 and (not resident or abs(strength-base) < .03), "River should be in a gap")
         else:
             require(through == 1, "Unexpected liquid obstruction")
     if resident:
         require(abs(light["WeatherCleared"][1]-base) < .002, "Caustics did not recover")
     validate_fog(*(images[k] for k in ("WeatherDay", "WeatherFog", "WeatherDeckFog",
                                        "WeatherDeck", "WeatherCleared")))
+    # The same bank with the same sun, once under a gap and once under cloud.
+    bank = (285, 755, 1680, 950)
+    level = {k: ImageStat.Stat(images["WeatherBroken" + k].crop(bank).convert("L")).mean[0]
+             for k in ("Sun", "Shade", "Cleared")}
+    print("Riverbank luma under broken cloud", {k: round(v, 1) for k, v in level.items()})
+    # Gaps and shafts have edges. An overcast sky only has broad gradients.
+    def edges(name):
+        sky = images[name].convert("L").crop((0, 16, 1200, 330)).resize((240, 63), Image.Resampling.BOX)
+        detail = ImageChops.difference(sky, sky.filter(ImageFilter.GaussianBlur(10)))
+        return ImageStat.Stat(detail.crop((15, 8, 225, 55))).rms[0]
+
+    shafts, deck, day = (edges(k) for k in ("WeatherBroken", "WeatherBrokenDeck", "WeatherDay"))
+    print(f"Sky edges with shafts {shafts:.2f}, under the deck {deck:.2f}, by day {day:.2f}")
+    require(shafts > 2*deck and shafts > 1.2*day, "No shafts or gaps over the river")
+    require(level["Sun"] > 1.12*level["Shade"], "Cloud shadow missing on the bank")
+    require(change(images["WeatherDay"], images["WeatherBrokenCleared"]) < 12, "Day did not return after broken cloud")
     print("Direct transmission at the water", light["WeatherFog"][0], "with fog")
 
 

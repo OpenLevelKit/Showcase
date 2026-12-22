@@ -63,7 +63,8 @@ def check_host(engine, base):
 
 
 VIEWS = {"river": [], "pines": ["-ValleyPines"], "lookout": ["-ValleyLookout"], "trails": ["-ValleyTrails"],
-         "meadow": ["-ValleyMeadow"], "weather": ["-ValleyWeather"], "fog": ["-ValleyFog"]}
+         "meadow": ["-ValleyMeadow"], "weather": ["-ValleyWeather"], "fog": ["-ValleyFog"],
+         "broken": ["-ValleyBroken"]}
 
 
 def exercise(page, base, scene, tier, shots):
@@ -127,7 +128,8 @@ def exercise(page, base, scene, tier, shots):
 
     def selected(image, view):
         # Each active camera fills its left button margin in mint, away from the text.
-        left = {"river": 307, "pines": 442, "lookout": 577, "trails": 735, "meadow": 871, "weather": 1023, "fog": 1023}[view]
+        left = {"river": 307, "pines": 442, "lookout": 577, "trails": 735, "meadow": 871, "weather": 1023, "fog": 1023,
+                "broken": 1023}[view]
         r, g, b = ImageStat.Stat(image.crop((left, 1009, left + 6, 1017))).mean
         return g > 150 and g - r > 30 and b > r
 
@@ -162,9 +164,12 @@ def exercise(page, base, scene, tier, shots):
             key("a")  # Hold the initial wear for the card comparison.
             key("b")
             first = frame()
+        if scene == "broken":
+            key("p")  # Hold the moving light for the card comparison.
+            first = frame()
         key("i")
         highlighted = snapshot(scene + "-cards")
-        if scene != "fog":
+        if scene not in ("fog", "broken"):
             validate_cards(first, highlighted)
         key("i")
         # Wind moves the foreground blades. Compare the tint in the distant forest.
@@ -262,6 +267,17 @@ def exercise(page, base, scene, tier, shots):
             dry = snapshot("fog-river-clear")
             require(change(river, dry, (50, 150, 1650, 600)) > 5, "Fog missing on river camera")
             validate_river(dry)
+        elif scene == "broken":
+            key("p")
+            # Shade crosses the river every few minutes of weather, at 4x speed.
+            bank = (285, 755, 1680, 950)
+            levels = []
+            for _ in range(60):
+                levels.append(ImageStat.Stat(frame().crop(bank).convert("L")).mean[0])
+                page.wait_for_timeout(1000)
+            require(max(levels) > 1.12*min(levels), "No cloud shadow crossed the bank")
+            key("d")
+            require(change(first, snapshot("broken-day"), (480, 116, 1440, 348)) > 9, "Broken cloud did not clear")
         elif scene == "weather":
             key("e")
             sheltered = snapshot("weather-shelter")

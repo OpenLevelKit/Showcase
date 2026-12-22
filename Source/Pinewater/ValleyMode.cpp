@@ -48,14 +48,15 @@ const FControl Controls[] = {
     {EKeys::R, TEXT("R   Ripple"), nullptr, 1246, 109}
 };
 const FControl Skies[] = {
-    {EKeys::D, TEXT("D   Day"), nullptr, 300, 116},
-    {EKeys::W, TEXT("W   Rain"), nullptr, 424, 126},
-    {EKeys::F, TEXT("F   Play storm"), nullptr, 558, 160},
-    {EKeys::S, TEXT("S   Sunset"), nullptr, 726, 133},
-    {EKeys::N, TEXT("N   Night"), nullptr, 867, 120},
-    {EKeys::M, TEXT("M   Deck"), nullptr, 1153, 112},
-    {EKeys::E, TEXT("E   Shelter"), TEXT("E   Step out"), 995, 150},
-    {EKeys::G, TEXT("G   Fog"), nullptr, 1273, 95}
+    {EKeys::D, TEXT("D   Day"), nullptr, 300, 95},
+    {EKeys::W, TEXT("W   Rain"), nullptr, 402, 103},
+    {EKeys::F, TEXT("F   Play storm"), nullptr, 512, 142},
+    {EKeys::S, TEXT("S   Sunset"), nullptr, 661, 117},
+    {EKeys::N, TEXT("N   Night"), nullptr, 785, 107},
+    {EKeys::M, TEXT("M   Deck"), nullptr, 1017, 103},
+    {EKeys::C, TEXT("C   Broken"), nullptr, 899, 111},
+    {EKeys::E, TEXT("E   Shelter"), TEXT("E   Step out"), 1127, 133},
+    {EKeys::G, TEXT("G   Fog"), nullptr, 1267, 93}
 };
 const FControl Traffic[] = {
     {EKeys::F, TEXT("F   Far +8"), nullptr, 303, 126},
@@ -95,7 +96,8 @@ void AValleyMode::StartPlay()
     if (FParse::Param(FCommandLine::Get(), TEXT("ValleyTrails"))) FixedView = 3;
     if (FParse::Param(FCommandLine::Get(), TEXT("ValleyMeadow"))) FixedView = 4;
     if (FParse::Param(FCommandLine::Get(), TEXT("ValleyWeather")) ||
-        FParse::Param(FCommandLine::Get(), TEXT("ValleyFog"))) FixedView = 5;
+        FParse::Param(FCommandLine::Get(), TEXT("ValleyFog")) ||
+        FParse::Param(FCommandLine::Get(), TEXT("ValleyBroken"))) FixedView = 5;
 }
 
 void AValleyMode::Tick(float DeltaSeconds)
@@ -125,7 +127,8 @@ void AValleyMode::Tick(float DeltaSeconds)
         if (IsWeatherView())
         {
             if (FParse::Param(FCommandLine::Get(), TEXT("ValleyFog"))) Scene->Weather.ToggleFog();
-            else Scene->Weather.Select(Pinewater::ESky::Rain);
+            else Scene->Weather.Select(FParse::Param(FCommandLine::Get(), TEXT("ValleyBroken")) ?
+                Pinewater::ESky::Broken : Pinewater::ESky::Rain);
         }
 #if WITH_EDITOR
         Scene->Weather.bStillGrass = !CaptureDir.IsEmpty();
@@ -265,7 +268,7 @@ void AValleyMode::Capture()
             UE_LOG(LogTemp, Display, TEXT("Sky test %s rate %.2f caught %.4f remainder %.8f outdoor %d hour %.2f clock %.2f"),
                 Name, W.Rate, W.DepositedLitres, W.Gauge.remainderMm, !W.bShelter, W.SolarHour, W.WeatherSeconds);
             UE_LOG(LogTemp, Display, TEXT("River light %s fog %d transmission %.7f caustics %.7f sunVisible %d"),
-                Name, W.HasFog(), W.LiquidSun, Scene->Water->CausticStrength, W.Sky->Sun->IsVisible());
+                Name, W.HasFog(), W.LiquidSun*W.CloudSun, Scene->Water->CausticStrength, W.Sky->Sun->IsVisible());
         }
         if (IsPathView())
             UE_LOG(LogTemp, Display, TEXT("Trail test %s far %.2f near %.2f selected %d party %d"),
@@ -374,7 +377,22 @@ void AValleyMode::Capture()
         case 1565: Shot(TEXT("WeatherCleared")); break;
         case 1566: Scene->SetHighlight(true); break;
         case 1583: Shot(TEXT("WeatherClearedCards")); break;
-        case 1590: FPlatformMisc::RequestExit(false); break;
+        case 1584:
+            // Shafts from the opening view, then the river in sun and in shade.
+            Scene->SetHighlight(false);
+            Scene->Weather.Select(Pinewater::ESky::Broken);
+            Scene->Weather.Sky->SetRate(0);
+            break;
+        case 1645: Shot(TEXT("WeatherBroken")); break;
+        case 1646: Scene->Weather.Sky->Seek(Scene->Weather.FindLight(true, 0)); break;
+        case 1695: Shot(TEXT("WeatherBrokenSun")); break;
+        case 1696: Scene->Weather.Sky->Seek(Scene->Weather.FindLight(false, Scene->Weather.WeatherSeconds)); break;
+        case 1745: Shot(TEXT("WeatherBrokenShade")); break;
+        case 1746: Scene->Weather.Select(Pinewater::ESky::Marine); break;
+        case 1795: Shot(TEXT("WeatherBrokenDeck")); break;
+        case 1796: Scene->Weather.Select(Pinewater::ESky::Day); break;
+        case 1855: Shot(TEXT("WeatherBrokenCleared")); break;
+        case 1865: FPlatformMisc::RequestExit(false); break;
         default: break;
     }
 #endif
@@ -479,9 +497,10 @@ void AValleyMode::Draw(UCanvas& Canvas) const
         }
         Label(FString::Printf(TEXT("River   +%.1f L"), W.DepositedLitres), 1387, Top+31, 18, Paper, true);
         // Keep the clear reference visible when G removes the bank in daylight.
-        const bool bTrackLight = W.HasFog() || W.View == Pinewater::ESky::Day || W.View == Pinewater::ESky::Marine;
+        const bool bTrackLight = W.HasFog() || W.View == Pinewater::ESky::Day ||
+            W.View == Pinewater::ESky::Marine || W.View == Pinewater::ESky::Broken;
         const FString Detail = bTrackLight
-            ? FString::Printf(TEXT("Direct beam   %.0f%%"), 100*W.LiquidSun)
+            ? FString::Printf(TEXT("Direct beam   %.0f%%"), 100*W.LiquidSun*W.CloudSun)
             : W.bShelter ? TEXT("River still exposed") : TEXT("48 x 30 m catchment");
         Label(Detail, 1388, Top+58, 15, Soft, false);
         if (W.View == Pinewater::ESky::Front)

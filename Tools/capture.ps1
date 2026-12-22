@@ -32,6 +32,7 @@ Invoke-PinewaterBuildPaths -EngineRoot $EngineRoot -ProjectRoot $Game -Command {
         $Backend=@('-ValleyPortable','-d3d11','-FeatureLevelES31')
         $Overrides+=',[/Script/Engine.RendererSettings]:r.Mobile.ShadingPath=0'
         $Overrides+=',[/Script/Engine.RendererSettings]:r.Mobile.AllowFramebufferFetch=0'
+        $Overrides+=',[/Script/Engine.RendererSettings]:r.Mobile.LightFunctionAtlas=1'
         $Overrides+=',[SystemSettings]:r.Water.SingleLayer.MobileFallback=1,[SystemSettings]:r.ForceDebugViewModes=2'
     }
     & "$Engine/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" $File -game -RenderOffscreen -windowed `
