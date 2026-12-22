@@ -16,12 +16,12 @@ The launcher shows the download size for each renderer. It accepts seven named s
 
 ## Run the downloaded build
 
-Download the two [release files](https://github.com/OpenLevelKit/Showcase/releases/tag/v0.5.0-wasm.1). Use PowerShell, Python and a UE 5.9 installation with Wasm enabled. Set `UE_59_ROOT` to the directory containing `Engine`. In the download folder run the following.
+Download the two [release files](https://github.com/OpenLevelKit/Showcase/releases/tag/v0.5.0-wasm.2). Use PowerShell, Python and a UE 5.9 installation with Wasm enabled. Set `UE_59_ROOT` to the directory containing `Engine`. In the download folder run the following.
 
 ```powershell
-$zip = 'Pinewater-0.5.0-wasm.1-Shipping.zip'
+$zip = 'Pinewater-0.5.0-wasm.2-Shipping.zip'
 $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
-if ((Get-Content Pinewater-0.5.0-wasm.1-SHA256.txt) -cne "$hash  $zip") { throw 'Checksum mismatch' }
+if ((Get-Content Pinewater-0.5.0-wasm.2-SHA256.txt) -cne "$hash  $zip") { throw 'Checksum mismatch' }
 Expand-Archive -LiteralPath $zip -DestinationPath ./pinewater-browser
 python "$env:UE_59_ROOT/Engine/Platforms/Wasm/Build/Tools/web/serve.py" --root ./pinewater-browser/Wasm --bind 127.0.0.1 --port 8080 --immutable
 ```
@@ -47,7 +47,7 @@ Stop on a failed step. Choose a new external output folder. The build wrapper re
 ## Check a deployment
 
 ```powershell
-$url = 'https://play.openlevelkit.dev/pinewater/v0.5.0-wasm.1/'
+$url = 'https://play.openlevelkit.dev/pinewater/v0.5.0-wasm.2/'
 python Tools/check_wasm.py --engine $env:UE_59_ROOT --url $url --host-only
 python Tools/check_wasm.py --engine $env:UE_59_ROOT --url $url
 ```
@@ -56,6 +56,6 @@ The first check uses Unreal Web Doctor with container hashing. The second opens 
 
 ## Publish a reviewed prerelease
 
-Review the sources, terms, credits, images and checks. The local verifier must pass immediately before uploading. Use the tested commit for the version tag. Create a GitHub draft prerelease titled `Pinewater 0.5.0-wasm.1 for WebGPU` using the exact text in [the notes](../.github/wasm-release.md). Attach only the two verified output files.
+Review the sources, terms, credits, images and checks. The local verifier must pass immediately before uploading. Use the tested commit for the version tag. Create a GitHub draft prerelease titled `Pinewater 0.5.0-wasm.2 for WebGPU` using the exact text in [the notes](../.github/wasm-release.md). Attach only the two verified output files.
 
 Run **Publish Wasm prerelease** on the default branch with the numeric release ID, SHA-256 of the independent checksum file and publishing disabled. The workflow reruns the portable suite and verifies the tag, draft metadata and both downloads. Review the result before explicitly enabling publication. For subsequent versions change the version, tag references, notes, demonstration links and website catalog together.
