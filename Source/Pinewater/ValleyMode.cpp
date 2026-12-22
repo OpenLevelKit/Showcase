@@ -392,7 +392,20 @@ void AValleyMode::Capture()
         case 1795: Shot(TEXT("WeatherBrokenDeck")); break;
         case 1796: Scene->Weather.Select(Pinewater::ESky::Day); break;
         case 1855: Shot(TEXT("WeatherBrokenCleared")); break;
-        case 1865: FPlatformMisc::RequestExit(false); break;
+        case 1856:
+            // Same paused light and reflection with 0, 1/4 and 1/2 of the
+            // stream's extinction. Differences isolate light from the bed.
+            FixedView = INDEX_NONE;
+            Rail = 0;
+            bPaused = true;
+            Scene->SetStream(0, false);
+            break;
+        case 1896: Shot(TEXT("StreamBare")); break;
+        case 1897: Scene->SetStream(.25f, false); break;
+        case 1920: Shot(TEXT("StreamQuarter")); break;
+        case 1921: Scene->SetStream(.5f, false); break;
+        case 1944: Shot(TEXT("StreamHalf")); break;
+        case 1954: FPlatformMisc::RequestExit(false); break;
         default: break;
     }
 #endif

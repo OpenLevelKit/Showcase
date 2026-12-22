@@ -45,6 +45,11 @@ struct FValley
     FValleyWeather Weather;
     TArray<FTree> Trees;
     TArray<double> BankAxis, BankHeight;
+    // The components and the water own these. Used only when the renderer
+    // falls back to water that cannot colour its own bed.
+    TArray<UMaterialInstanceDynamic*> StreamBed;
+    UMaterialInterface* Submerged(const TCHAR* Path);
+    void SetStream(float Extinction = 1, bool bScatter = true);
     double Grade(double X, double Y) const;
     bool bPortable = false;
     bool bHighlight = false;

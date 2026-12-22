@@ -162,7 +162,7 @@ void FValley::BuildLandscape()
     for (int32 Set = 1; Set <= 2; ++Set)
     {
         const FString Base = FString::Printf(TEXT("rock_moss_set_0%d"), Set);
-        auto* Mat = Load<UMaterialInterface>(*(TEXT("/Game/WaterLab/Materials/M_") + Base));
+        auto* Mat = Submerged(*(TEXT("/Game/WaterLab/Materials/M_") + Base));
         for (int32 I = 0; I < 5 + Set; ++I)
             Stones.Emplace(Landscape, Base + TEXT("_") + FString::FromInt(I), Mat, bPortable);
     }
@@ -271,7 +271,7 @@ void FValley::BuildLandscape()
     }
     BuildGrasses();
     FProp Wood(Landscape, TEXT("dead_tree_trunk_02_0"),
-        Load<UMaterialInterface>(TEXT("/Game/WaterLab/Materials/M_dead_tree_trunk_02")), bPortable);
+        Submerged(TEXT("/Game/WaterLab/Materials/M_dead_tree_trunk_02")), bPortable);
     Wood.Batch->AddInstance(FTransform(FRotator(7, 63, 12), FVector(-485, 525, 53), FVector(1.85, 1.45, 1.45)));
     Wood.Batch->RegisterComponent();
     for (const auto& Rock : Stones)

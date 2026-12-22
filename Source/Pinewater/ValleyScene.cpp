@@ -4,8 +4,10 @@
 #include "Camera/CameraComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "OpenWaterDomain.h"
 #include "PineView.h"
+#include "RenderUtils.h"
 #if WITH_EDITOR
 #include "AssetCompilingManager.h"
 #endif
@@ -23,6 +25,28 @@ void WithWater(bool bSuccess, const TCHAR* Action)
         UE_LOG(LogTemp, Fatal, TEXT("Pinewater could not configure %s"), Action);
 }
 } // namespace
+
+UMaterialInterface* FValley::Submerged(const TCHAR* Path)
+{
+    auto* Material = Load<UMaterialInterface>(Path);
+    if (!bPortable || !IsUsingSingleLayerWaterFallback(GetFeatureLevelShaderPlatform(World->GetFeatureLevel()))) return Material;
+    return StreamBed.Add_GetRef(UMaterialInstanceDynamic::Create(Material, Landscape));
+}
+
+void FValley::SetStream(float Extinction, bool bScatter)
+{
+    // A clear forest stream with roughly 5 mg/L of dissolved organic carbon.
+    // Leaf litter stains it, so blue fades first and the gravel shows amber.
+    FOpenWaterConstituents Stream;
+    Stream.Cdom440 = 1.5f;
+    Stream.Particle550 = .5f;
+    WithWater(Water->SetWaterConstituents(Stream), TEXT("water optics"));
+    // The capture test needs the bed alone, so it removes the scattered light.
+    if (!bScatter)
+        WithWater(Water->SetWaterOptics((Water->Absorption+Water->Scattering)*Extinction, FLinearColor(0,0,0,0)), TEXT("test optics"));
+    for (auto* Bed : StreamBed)
+        Bed->SetVectorParameterValue(TEXT("WaterTintPerCm"), Water->Absorption+Water->Scattering);
+}
 
 void FValley::Build(UWorld* InWorld, APlayerController* Player)
 {
@@ -56,7 +80,7 @@ void FValley::Build(UWorld* InWorld, APlayerController* Player)
         const double V = (Y + 0.5 - Rows * 0.5) * Dx * 100;
         Bed.Add(0.01 * Ground(U, V));
     }
-    Water->BedMaterial = Load<UMaterialInterface>(TEXT("/Game/WaterLab/Materials/M_river_small_rocks"));
+    Water->BedMaterial = Submerged(TEXT("/Game/WaterLab/Materials/M_river_small_rocks"));
     WithWater(Water->LoadTerrain(Columns, Dx, 0, Bed, Rows), TEXT("terrain"));
     // Source and drain in L/s. Each uses the same smooth footprint in metres.
     for (float U : {FallLine, 1 - FallLine})
@@ -64,8 +88,7 @@ void FValley::Build(UWorld* InWorld, APlayerController* Player)
         const float V = 0.5 + Channel((U - 0.5) * LengthMetres * 100) / (Rows * Dx * 100);
         WithWater(Water->SetWaterDischarge(U, V, 1.7f, U < 0.5f ? 3300.f : -3300.f), TEXT("flow"));
     }
-    WithWater(Water->SetWaterOptics(FLinearColor(0.012f, 0.0033f, 0.0039f),
-        FLinearColor(0.00017f, 0.0012f, 0.00135f)), TEXT("water optics"));
+    SetStream();
     if (!bPortable) WithWater(Water->AdvanceResident(0), TEXT("GPU surface"));
 #if WITH_EDITOR
     if (FApp::IsUnattended())

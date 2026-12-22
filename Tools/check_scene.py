@@ -1,5 +1,6 @@
 """Shared image and Windows capture checks for the Pinewater Valley sample."""
 from argparse import ArgumentParser
+from math import log
 from pathlib import Path
 import re
 import struct
@@ -49,11 +50,36 @@ def validate_fog_cards(plain, tinted, fog, fog_tinted):
         raise Failed(error)
 
 
+STREAM = (285, 804, 652, 952)
+
+
 def validate_river(image):
-    # Clear foreground water left of the warm, moving sky reflections.
-    region = image.crop((285, 804, 652, 952))
-    r, g, b = ImageStat.Stat(region).mean
-    require(g - r > 12 and b - r > 8 and g > 54, "Water color or coverage outside range")
+    # Foreground water left of the moving sky reflections. This stream carries
+    # dissolved organics, so it cannot be turquoise. Motion proves that it is
+    # there, and validate_stream measures its colour.
+    r, g, b = ImageStat.Stat(image.crop(STREAM)).mean
+    require(b - r < 20 and g - r < 20 and g > 20, "Water is turquoise or missing")
+
+
+def linear(image, rect):
+    table = [v/3294.6 if v <= 10 else ((v/255 + .055)/1.055)**2.4 for v in range(256)]
+    return [sum(n*t for n, t in zip(c.histogram(), table)) / (c.width*c.height) for c in image.crop(rect).split()]
+
+
+def validate_stream(bare, quarter, half, resident):
+    # Light and reflection are the same in all three frames and nothing
+    # scatters. The differences leave exp(-K z) for each channel, whatever the
+    # bed and light. Turquoise water gives blue/red .43 and red/green 2.7.
+    a, b, c = (linear(image, STREAM) for image in (bare, quarter, half))
+    print("Stream bed light", *([round(v, 4) for v in x] for x in (a, b, c)))
+    require(all(x - y > .003 and y - z > .001 for x, y, z in zip(a, b, c)), "Water did not absorb light from the bed")
+    red, green, blue = (-log((y - z)/(x - y)) for x, y, z in zip(a, b, c))
+    print(f"Stream extinction ratios blue/red {blue/red:.2f}, red/green {red/green:.2f}")
+    # The simple mobile water fades the bed evenly and the bed material adds
+    # the difference between channels, so its ratio is smaller by design.
+    require(min(red, green, blue) > 0 and blue > (2 if resident else 1.4)*max(red, green),
+            "Dissolved organics must absorb blue most")
+    require(.5 < red/green < 1.8, "Red and green do not match the stream")
 
 
 def validate_frame(image, *, trails=False, night=False):
@@ -65,9 +91,9 @@ def validate_frame(image, *, trails=False, night=False):
     require(30 < sum(data.mean) / 3 < 204, "Bad scene exposure")
     if trails:
         # A green overhead clearing has less blue contrast than the horizons.
-        # Also require the river where the two forks meet.
+        # Where the forks meet, water covers the gravel, which is redder.
         r, g, b = ImageStat.Stat(image.crop((1485, 246, 1605, 354))).mean
-        require(min(data.stddev) > 14 and sum(data.stddev) > 60 and min(g, b) > r + 12,
+        require(min(data.stddev) > 14 and sum(data.stddev) > 60 and r - g < 8,
                 "Clearing detail or river inlet missing")
     else:
         require(min(data.stddev) > 20, "Missing scene detail")
@@ -280,7 +306,7 @@ def check(directory, log, mode):
     for name in ("RiverUI", "River", "RiverCards", "Ripple", "Pines", "PinesCards", "Lookout", "LookoutCards",
                  "TrailsUI", "Trails", "TrailsCards", "TrailFar", "TrailRegrown", "TrailWalk", "TrailNear", "TrailReset",
                  "MeadowUI", "Meadow", "MeadowTint", "MeadowBlades", "MeadowCards", "MeadowCardGrowth",
-                 "MeadowRecovery", *WEATHER):
+                 "MeadowRecovery", *WEATHER, "StreamBare", "StreamQuarter", "StreamHalf"):
         photo = directory / (name + ".png")
         require(photo.is_file(), f"Missing {name} capture")
         with Image.open(photo) as source:
@@ -290,7 +316,7 @@ def check(directory, log, mode):
         require(row, f"Missing {name} telemetry")
         meshes, cards, switches, t = row.groups()
         require(int(meshes) + int(cards) == count and 0 < int(meshes) < int(cards), "Invalid LOD totals")
-        if name == "RiverCards":
+        if name in ("RiverCards", "StreamQuarter", "StreamHalf"):
             require(float(t) == previous, "Water clock advanced while paused")
         else:
             require(float(t) > previous, "Water clock stopped")
@@ -306,6 +332,7 @@ def check(directory, log, mode):
     validate_fog_cards(images["WeatherCleared"], images["WeatherClearedCards"],
                        images["WeatherFog"], images["WeatherFogCards"])
     validate_river(images["River"])
+    validate_stream(images["StreamBare"], images["StreamQuarter"], images["StreamHalf"], mode == "resident")
     require(change(images["RiverUI"], images["River"], (0, 985, 1920, 1080)) > 12, "Missing control bar")
     require(change(images["Ripple"], images["River"], (590, 525, 1510, 940)) > 1, "Water is static")
     validate_trails(*(images[n] for n in ("Trails", "TrailFar", "TrailRegrown", "TrailNear", "TrailReset")))
