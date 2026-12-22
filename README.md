@@ -57,13 +57,13 @@ Desktop uses the [Earth lighting](https://github.com/OpenLevelKit/OpenClouds/blo
 
 | Weather | Estimated light on level ground (lux) | Gray card in the scene (lux) |
 | --- | ---: | ---: |
-| Afternoon | 54,990 | 56,899 |
+| Afternoon | 54,990 | 58,724 |
 | Marine deck | 19,594 | 20,899 |
-| Sunset | 12,450 | 12,765 |
-| Peak rain | 6,061 | 5,411 |
-| Full moon | 0.11 | 0.11 |
+| Sunset | 12,450 | 13,470 |
+| Peak rain | 6,061 | 5,321 |
+| Full moon | 0.11 | 0.12 |
 
-The storm fraction is fitted to that card as the front arrives and leaves. It reads the shade where the sun's rays cross the cloud, so light returns when a low sun shines in under the back of the storm. Over 17 times in one passage the two agree within 0.3 stops, except just before the front covers the sun, where the camera opens up to 0.8 stops early. The other weathers use the sun's height and the cloud column. Exposure follows 83% of each change in stops, so rain and dusk stay darker than noon. The amount is an artistic choice.
+The storm fraction is fitted to that card as the front arrives and leaves. It reads the shade where the sun's rays cross the cloud, so light returns when a low sun shines in under the back of the storm. Over 19 times in one passage the two agree within 0.35 stops, except while the front covers the sun, where the camera opens up to 0.9 stops early. The other weathers use the sun's height and the cloud column. Exposure follows 83% of each change in stops, so rain and dusk stay darker than noon. The amount is an artistic choice.
 
 Contrast falls to 2% at 40 km in clear air and 20 km under the marine deck. Rain adds extinction with [its rate](https://doi.org/10.20937/ATM.53491). At 36 mm/h that leaves about 1.5 km. Unreal draws this haze over clouds in the live sky capture, so the bridge returns the light it hides there. The portable view keeps its fixed riverbank cube and display exposure. It cannot show these light levels.
 
@@ -161,7 +161,7 @@ Run the [paired benchmark](Tools/benchmark_grass.py) after warming shaders with 
 | D3D11 ES3.1 preview, full blades | 2.447 | 2.181–3.125 | 3.630 | 2.382 |
 | D3D11 ES3.1 preview, adaptive | 1.909 | 1.871–2.016 | 2.513 | 1.906 |
 
-A fresh camera starts with 17,584 blade clumps and 48,591 cards in adaptive mode. The full plot has 3,473,310 grass triangles with this split and 12,705,600 with blades everywhere, before culling. Adaptive was faster in every pair on this machine. The differences between paired frame medians ranged from 11.854 to 20.613 ms in the resident setup and 0.310 to 1.196 ms in the portable preview. These measurements include OpenClouds in afternoon daylight. The previous release, timed alternately with this one, had an adaptive median of 9.231 ms resident and 1.888 ms portable. Resident runs of either version settle near 8.3 or 10.2 ms, so four runs cannot resolve a smaller lighting cost. Rain, night and broken cloud were not timed. Compare within each renderer because lighting and water settings differ. The comparison holds the grass population fixed. It cannot predict the cost of adding grass to an empty valley or performance on WebGPU. Profile masked overdraw, camera movement and active walkers on your own target.
+A fresh camera starts with 17,584 blade clumps and 48,591 cards in adaptive mode. The full plot has 3,473,310 grass triangles with this split and 12,705,600 with blades everywhere, before culling. Adaptive was faster in every pair on this machine. The differences between paired frame medians ranged from 11.854 to 20.613 ms in the resident setup and 0.310 to 1.196 ms in the portable preview. These measurements include OpenClouds in afternoon daylight. These timings predate the current cloud scattering, which has not been timed. An earlier release, timed alternately with that one, had an adaptive median of 9.231 ms resident and 1.888 ms portable. Resident runs of either version settle near 8.3 or 10.2 ms, so four runs cannot resolve a smaller lighting cost. Rain, night and broken cloud were not timed. Compare within each renderer because lighting and water settings differ. The comparison holds the grass population fixed. It cannot predict the cost of adding grass to an empty valley or performance on WebGPU. Profile masked overdraw, camera movement and active walkers on your own target.
 
 ![Lookout view of the channel and surrounding forest](Docs/Images/Lookout.webp)
 

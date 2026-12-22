@@ -276,6 +276,12 @@ def validate_light(images, text, resident):
     # Clear air gives small clouds sharp edges too, so tell the skies apart directly.
     require(shafts > 2*deck and shafts > 4, "No shafts or gaps over the river")
     require(change(images["WeatherDay"], images["WeatherBroken"], (0, 16, 1200, 330)) > 15, "Broken cloud looks like the clear sky")
+    # Unreal skips the clouds until their shaders have compiled.
+    red, _, blue = images["WeatherBroken"].crop((0, 16, 1200, 330)).split()
+    count = ImageChops.subtract(blue, red).histogram()
+    clear = sum(count[41:])/sum(count)
+    print(f"Blue sky before the first gap {clear:.2f}")
+    require(clear < .3, "The broken deck is missing. Shaders may have been compiling, so capture again")
     require(level["Sun"] > 1.12*level["Shade"], "Cloud shadow missing on the bank")
     require(change(images["WeatherDay"], images["WeatherBrokenCleared"]) < 12, "Day did not return after broken cloud")
     print("Direct transmission at the water", light["WeatherFog"][0], "with fog")

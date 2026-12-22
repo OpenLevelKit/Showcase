@@ -41,7 +41,7 @@
     ]
   },
   "OpenClouds": {
-    "commit": "ece0b1addd52d4d1bd72396808904cdef676c3ea",
+    "commit": "c697e205d88212ccb6e7d89f927c500c3751b8ad",
     "include": [
       "Plugins/OpenClouds/*"
     ]
