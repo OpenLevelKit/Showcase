@@ -1,6 +1,6 @@
 {
   "OpenWater": {
-    "commit": "e0ea1e2cad8d0966c06f620516e2c5b689903ef97b216e2bf033a059f95b9ab7",
+    "commit": "b6410197a12d7cd0cd1b34404940a79c5abcb8f7010fe2a53e8c271d4de57a3f",
     "include": [
       "Plugins/OpenWater/*",
       "Plugins/OpenWaterAgents/*",
@@ -41,7 +41,7 @@
     ]
   },
   "OpenClouds": {
-    "commit": "2a02df95c8f64adb2f0e42b037077c9fa178a55b",
+    "commit": "e82777b78be9072b16f6275ea3a17dc2e8fd1d47",
     "include": [
       "Plugins/OpenClouds/*"
     ]

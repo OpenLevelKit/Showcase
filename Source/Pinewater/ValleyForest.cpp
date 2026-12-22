@@ -77,8 +77,10 @@ void FValley::BuildForest()
 void FValley::SetHighlight(bool bEnabled)
 {
     bHighlight = bEnabled;
-    Grass->GetGrassMaterial(true)->SetScalarParameterValue(TEXT("Highlight"), bEnabled ? 1.f : 0.f);
-    CardMaterial->SetScalarParameterValue(TEXT("Highlight"), bEnabled ? 1.f : 0.f);
+    // Undo the camera exposure so this unlit colour looks the same in any weather.
+    const float Amount = bEnabled ? FMath::Exp2(-Weather.Bias) : 0.f;
+    Grass->GetGrassMaterial(true)->SetScalarParameterValue(TEXT("Highlight"), Amount);
+    CardMaterial->SetScalarParameterValue(TEXT("Highlight"), Amount);
 }
 
 namespace

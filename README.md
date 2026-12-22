@@ -1,6 +1,6 @@
 # Pinewater Valley
 
-A free Unreal Engine 5.9 project that puts the OpenLevelKit plugins in one scene. Follow a rainstorm across a river, 1,253 pines and 66,017 grass clumps. Send walkers around a boulder, watch the grass give way and trace the route with the most traffic. Disturb the water and watch individual trees switch between meshes and octahedral impostors as the camera moves.
+A free Unreal Engine 5.9 project that puts the OpenLevelKit plugins in one scene. Follow a rainstorm across a river, 1,253 pines and 66,175 grass clumps. Send walkers around a boulder, watch the grass give way and trace the route with the most traffic. Disturb the water and watch individual trees switch between meshes and octahedral impostors as the camera moves.
 
 [Play in WebGPU](https://openlevelkit.dev/play/pinewater/) · [Compare the cameras](https://openlevelkit.dev/showcase/#pinewater) · [Build the web sample](Docs/Web.md) · [License](LICENSE) · [Credits](Docs/Credits.md)
 
@@ -51,6 +51,24 @@ On desktop the native volume casts cloud shadows. The projected sky has no cloud
 
 The portable overcast uses 1.5 times the usual ambient scale for this cube and exposure. We compared six settings against the native view, checking the foreground ferns, rocks and distant trees. The tests check that shadows soften without losing detail and that daylight returns. Display contrast depends on exposure and tone mapping. It is separate from the direct transmission reading.
 
+### See the light a camera would
+
+Desktop uses the [Earth lighting](https://github.com/OpenLevelKit/OpenClouds/blob/main/Docs/EarthLighting.md) in OpenClouds, a live sky light and a fixed exposure for each weather. The camera follows an estimate of the light on the ground, never the picture, so every run looks the same and a cloud shadow still darkens the valley.
+
+| Weather | Estimated light on level ground (lux) | Gray card in the scene (lux) |
+| --- | ---: | ---: |
+| Afternoon | 54,990 | 56,899 |
+| Marine deck | 19,594 | 20,899 |
+| Sunset | 12,450 | 12,765 |
+| Peak rain | 6,061 | 5,411 |
+| Full moon | 0.11 | 0.11 |
+
+The storm fraction is fitted to that card as the front arrives and leaves. It reads the shade where the sun's rays cross the cloud, so light returns when a low sun shines in under the back of the storm. The other weathers use the sun's height and the cloud column. Exposure follows 83% of each change in stops, so rain and dusk stay darker than noon. The amount is an artistic choice.
+
+Contrast falls to 2% at 40 km in clear air and 20 km under the marine deck. Rain adds extinction with [its rate](https://doi.org/10.20937/ATM.53491). At 36 mm/h that leaves about 1.5 km. Unreal draws this haze over clouds in the live sky capture, so the bridge returns the light it hides there. The portable view keeps its fixed riverbank cube and display exposure. It cannot show these light levels.
+
+The stream carries dissolved organic matter and a little sediment, which gives it the brown of a forest river instead of a pool's turquoise. See [natural water](https://github.com/OpenLevelKit/OpenWater/blob/main/Docs/Rendering.md) for the units.
+
 ### Watch cloud shadows cross the valley
 
 Press **6**, then **C**. The deck breaks up, shafts show in the haze and patches of sunlight move over the river, trees and grass. The first gap arrives about ten seconds later. Weather runs at 4×, so the 8 m/s wind carries the shadows at 32 m/s. **Direct beam** shows how much sunlight reaches the centre of the river through the clouds. Turn on **G** to add fog to the same beam. Press **3** or **4** to see the pattern on the ground from higher up. The game argument `-ValleyBroken` starts here.
@@ -61,7 +79,7 @@ Press **6**, then **C**. The deck breaks up, shafts show in the haze and patches
 
 [Open Meadow](https://openlevelkit.dev/play/pinewater/?scene=meadow) or press **5**. Press **N** for a group of walkers. The grass gives way as they pass. The preset trail starts to fade after three seconds. For a new group, recovery starts two seconds after the last walker reaches the river. Wear then halves every five seconds. Press **A** to pause or resume growth.
 
-Press **I** and look across the river to see where grass changes to cards. Try **L** to force all 66,017 clumps onto cards, then walk the trail again. The ground, blades and cards share the same wear field.
+Press **I** and look across the river to see where grass changes to cards. Try **L** to force all 66,175 clumps onto cards, then walk the trail again. The ground, blades and cards share the same wear field.
 
 Press **Space** to glide along the river. Watch the grass and tree counts change as the camera moves. The tour pauses regrowth. Press **5** to return to Meadow and resume it.
 
@@ -105,7 +123,7 @@ The installer fetches only the public [pinned revisions](Dependencies.json) and 
 
 ## What each plugin does
 
-- [OpenClouds](https://github.com/OpenLevelKit/OpenClouds) supplies the atmosphere, local rain, sun, moon and wind. Desktop uses a volumetric sky. The web sample uses a projected deck, local storm and a bounded mesh of falling streaks. Both share the forecast. The valley uses a fixed riverbank reflection cube for indirect lighting.
+- [OpenClouds](https://github.com/OpenLevelKit/OpenClouds) supplies the atmosphere, local rain, sun, moon and wind. Desktop uses a volumetric sky. The web sample uses a projected deck, local storm and a bounded mesh of falling streaks. Both share the forecast. Desktop lights the valley from the live sky. The portable view uses a fixed riverbank reflection cube.
 - [OpenWater](https://github.com/OpenLevelKit/OpenWater) simulates a 48 × 30 metre domain with a shaped bed, obstacles, paired source and drain, wind and impulses. Supported desktop hardware uses a 320 × 200 GPU-resident domain. The project enables Lumen and Nanite on the desktop path. WebGPU uses the 128 × 80 portable CPU solver with a rendered surface and fallback meshes.
 - [OpenImpostor](https://github.com/OpenLevelKit/OpenImpostor) chooses the representation for each tree, selects three full-sphere atlas views and computes their UVs. Nearby trees share an instanced mesh. Distant trees share one batch of two-triangle cards. The [forest code](Source/Pinewater/ValleyForest.cpp) keeps the previous choice between 202 and 235 projected pixels to avoid flickering at the boundary.
 - [OpenFootpaths](https://github.com/OpenLevelKit/OpenFootpaths) shares a 416 × 208 wear mask between the riverbank and grass. The [trail example](Source/Pinewater/ValleyTrails.cpp) uses grounded segments, a disk exclusion at the rock and an on-demand route query. Trails starts with recovery paused for comparison. Meadow starts with growth enabled. [Draw your own path in TrailLab](https://openlevelkit.dev/play/traillab/) or use the desktop editor to capture a spline.
@@ -116,14 +134,14 @@ The pine trees use a precomputed 16 × 16 atlas, a four-pixel gutter and masked 
 
 | Camera at 1920 × 1080 | Pine meshes | Pine impostors | Grass tufts | Grass cards |
 | --- | ---: | ---: | ---: | ---: |
-| River | 217 | 1,036 | 21,035 | 44,982 |
-| Pines | 338 | 915 | 28,074 | 37,943 |
-| Lookout | 146 | 1,107 | 14,485 | 51,532 |
-| Trails | 253 | 1,000 | 10,696 | 55,321 |
-| Meadow | 324 | 929 | 14,698 | 51,319 |
-| Weather | 88 | 1,165 | 6,751 | 59,266 |
+| River | 217 | 1,036 | 21,035 | 45,140 |
+| Pines | 337 | 916 | 28,074 | 38,101 |
+| Lookout | 146 | 1,107 | 14,485 | 51,690 |
+| Trails | 253 | 1,000 | 10,696 | 55,479 |
+| Meadow | 324 | 929 | 14,698 | 51,477 |
+| Weather | 88 | 1,165 | 6,751 | 59,424 |
 
-These are full-scene counts in the Windows capture sequence with the default field of view. Viewport width, zoom and the direction you approach from affect the result. With wind stopped, the [image test](Tools/check_scene.py) uses the blue highlight to isolate distant grass pixels and compares adaptive grass to full blades. Mean absolute RGB difference on those pixels was 7.02 out of 255 with resident water and 5.88 in portable preview. This fixed view does not measure popping in motion.
+These are full-scene counts in the Windows capture sequence with the default field of view. Viewport width, zoom and the direction you approach from affect the result. With wind stopped, the [image test](Tools/check_scene.py) uses the blue highlight to isolate distant grass pixels and compares adaptive grass to full blades. Mean absolute RGB difference on those pixels was 10.64 out of 255 with resident water and 7.41 in portable preview. Clearer air and stronger light make the same differences easier to see. This fixed view does not measure popping in motion.
 
 ## Measuring grass
 
@@ -157,7 +175,7 @@ node --test Tests/launcher.test.mjs
 
 For Unreal integration tests, assemble the project first and run `./Tools/test_plugins.ps1` with DirectX 12. The current pins provide 45 automation tests across OpenWater, OpenWater Agents, OpenImpostor, OpenFootpaths, OpenGrass and OpenClouds. Keep the private report in `Saved/Automation` local.
 
-For image tests, install Pillow. Run `./Tools/capture.ps1 -Mode Resident` on a compatible DirectX 12 GPU and `./Tools/capture.ps1 -Mode Portable` for the simulated mobile graphics path. Each run checks 43 frames including full blades, adaptive grass, forced cards, both forks, shelter, sunset, night, a moving storm and a fog bank under different skies. The two peak rain intervals deliver 76.32 litres by the front capture and 76.8 litres after the last wet step at 30 Hz, including the pending fraction. The checks compare the transmitted beam, caustics and return to clear daylight. The fog test compares amber pines and blue grass against paired clear daylight views. At least three quarters of the patches for each plant group must still show that tint through fog at a reduced strength. Saturated highlights cannot count toward that minimum. Verify deployment on actual hardware separately.
+For image tests, install Pillow. Run `./Tools/capture.ps1 -Mode Resident` on a compatible DirectX 12 GPU and `./Tools/capture.ps1 -Mode Portable` for the simulated mobile graphics path. Each run checks 46 frames including full blades, adaptive grass, forced cards, both forks, shelter, sunset, night, a moving storm and a fog bank under different skies. The two peak rain intervals deliver 76.32 litres by the front capture and 76.8 litres after the last wet step at 30 Hz, including the pending fraction. The checks compare the transmitted beam, caustics and return to clear daylight. The desktop run also lights an 18% gray card above the trees with Lumen and requires the camera's estimate to agree within 0.35 stops in every steady weather. The stream test drops the bed by known depths and recovers the water's colour from the pixels. The hill test looks for streaks narrower than the ground mesh can hold. The fog test compares amber pines and blue grass against paired clear daylight views. At least three quarters of the patches for each plant group must still show that tint through fog at a reduced strength. Saturated highlights cannot count toward that minimum. Verify deployment on actual hardware separately.
 
 See [integration guidance](AGENTS.md) to update the pins, regenerate the atlas or add a plugin. Keep the same river, forest, clearing and camera route as the integration test grows.
 

@@ -16,7 +16,8 @@ namespace Pinewater
 // Positions in centimeters. Keep this single land function shared by the
 // water bed, bank dressing, trees and any future shoreline feature.
 double Channel(double X);
-double Ground(double X, double Y);
+// Cell is the grid spacing that will hold the result, in centimetres. Relief too fine for it fades out.
+double Ground(double X, double Y, double Cell = 0);
 
 struct FTree
 {

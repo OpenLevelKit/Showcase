@@ -190,7 +190,13 @@ def validate_weather(day, storm, shelter, sunset, night):
     visible = (120, 116, 1800, 930)
     sky = (480, 116, 1440, 348)
     require(change(day, storm, visible) > 14, "Storm did not darken the valley")
-    require(change(day, sunset, sky) > 15, "Sunset did not change the sky")
+    require(change(day, sunset, sky) > 8, "Sunset did not change the sky")
+    # Low sunlight is warm on the trees while the high sky stays blue.
+    def warmth(image):
+        r, _, b = ImageStat.Stat(image.crop((170, 450, 1750, 670)).convert("RGB")).mean
+        return r/b
+    print(f"Forest red/blue by day {warmth(day):.2f}, at sunset {warmth(sunset):.2f}")
+    require(warmth(sunset) > 1.08*warmth(day), "Sunset did not warm the forest")
     require(change(day, night, visible) > 40, "Night sky unchanged")
     require(ImageStat.Stat(day.crop(visible).convert("L")).mean[0] >
             2 * ImageStat.Stat(night.crop(visible).convert("L")).mean[0], "Night stayed too bright")
@@ -267,10 +273,49 @@ def validate_light(images, text, resident):
 
     shafts, deck, day = (edges(k) for k in ("WeatherBroken", "WeatherBrokenDeck", "WeatherDay"))
     print(f"Sky edges with shafts {shafts:.2f}, under the deck {deck:.2f}, by day {day:.2f}")
-    require(shafts > 2*deck and shafts > 1.2*day, "No shafts or gaps over the river")
+    # Clear air gives small clouds sharp edges too, so tell the skies apart directly.
+    require(shafts > 2*deck and shafts > 4, "No shafts or gaps over the river")
+    require(change(images["WeatherDay"], images["WeatherBroken"], (0, 16, 1200, 330)) > 15, "Broken cloud looks like the clear sky")
     require(level["Sun"] > 1.12*level["Shade"], "Cloud shadow missing on the bank")
     require(change(images["WeatherDay"], images["WeatherBrokenCleared"]) < 12, "Day did not return after broken cloud")
     print("Direct transmission at the water", light["WeatherFog"][0], "with fog")
+
+
+def validate_exposure(text, resident):
+    # The gray card reads the rendered light. The camera uses an estimate.
+    rows = re.findall(r"Exposure (\w+) earth ([01]) lux ([\d.]+) card (-?[\d.]+) bias (-?[\d.]+)", text)
+    require([r[0] for r in rows] == list(WEATHER), "Missing exposure readings")
+    if not resident:
+        require(all(r[1:] == ("0", "0.0000", "-1.0000", "0.0000") for r in rows), "Portable exposure changed")
+        return
+    bias = {r[0]: float(r[4]) for r in rows}
+    error = {name: log(float(card)/float(lux), 2) for name, _, lux, card, _ in rows}
+    # Under a broken deck the card is in sun or shade and the camera keeps the mean.
+    steady = {k: v for k, v in error.items() if k not in ("WeatherBroken", "WeatherBrokenSun", "WeatherBrokenShade")}
+    print("Light estimate error in stops", {k: round(v, 2) for k, v in steady.items()})
+    require(all(abs(v) < .35 for v in steady.values()), "Rendered light does not match the camera estimate")
+    require(bias["WeatherBroken"] == bias["WeatherBrokenSun"] == bias["WeatherBrokenShade"], "Exposure hid a cloud shadow")
+    for name in ("WeatherReturn", "WeatherCleared", "WeatherBrokenCleared"):
+        require(abs(bias[name]-bias["WeatherDay"]) < .001, "Exposure did not return")
+
+
+def validate_ground(images):
+    # A smooth hill 150 m away. Relief or moss finer than a ground cell shows
+    # there as vertical streaks. Real slopes and branches are broader or outside.
+    hill = images["Meadow"].crop((985, 190, 1400, 310))
+    def streaks(picture):
+        wide, high = picture.size
+        rows = high // 24
+        values = list(picture.convert("F").resize((wide, rows), Image.Resampling.BOX).getdata())
+        error = []
+        for y in range(rows):
+            row = values[y*wide:(y+1)*wide]
+            error += [(sum(row[x-3:x+4])/7 - sum(row[x-30:x+31])/61)**2 for x in range(30, wide-30)]
+        return (sum(error)/len(error))**.5
+    r, g, _ = hill.split()
+    colour, light = streaks(ImageChops.subtract(r, g, 1, 128)), streaks(hill.convert("L"))
+    print(f"Hill streaks: colour {colour:.2f}, light {light:.2f}")
+    require(colour < 1.1 and light < 1.3, "Streaks on the hills")
 
 
 def validate_catchment(images, text):
@@ -343,6 +388,8 @@ def check(directory, log, mode):
     validate_grass(images, text)
     validate_catchment(images, text)
     validate_light(images, text, mode == "resident")
+    validate_exposure(text, mode == "resident")
+    validate_ground(images)
     require(set(images).intersection(telemetry) == {key for key in images if key.startswith(("Trail", "Meadow"))},
             "Missing trail measurements")
     require(telemetry["Trails"] == telemetry["TrailReset"] and telemetry["TrailFar"][2] == 0 and

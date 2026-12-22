@@ -50,8 +50,10 @@ double Channel(double X)
     return 230 * FMath::Sin(X * 0.00171) - 98 * FMath::Sin(X * 0.0037);
 }
 
-double Ground(double X, double Y)
+double Ground(double X, double Y, double Cell)
 {
+    // A grid holds at most half a wave per cell.
+    const auto Within = [Cell](double Frequency) { return 1 - FMath::SmoothStep(.4, .5, Frequency * Cell); };
     const double Bank = FMath::Abs(Y - Channel(X)) - 610 - 89 * FMath::Cos(0.0027 * X);
     // A scalloped beach where the trail meets the upstream end of the domain.
     // Share it with both the water solver and the ground mesh.
@@ -61,7 +63,7 @@ double Ground(double X, double Y)
         FMath::SmoothStep(1620., 2040., -X) * (1 - FMath::SmoothStep(2350., 3010., -X));
     const double Margin = FMath::Max(Bank, FMath::Abs(X) - 2230 + Shift);
     const double Bed = -98 + 26 * Noise(X * 0.004, Y * 0.004) + 9 * Noise(X * 0.012, Y * 0.012);
-    const double Relief = Noise(X * 0.00063, Y * 0.00063);
+    const double Relief = Within(0.00063) * Noise(X * 0.00063, Y * 0.00063);
     double Z = FMath::Max(Bed, 0.48 * FMath::Min(Margin, 130.) + 18 * Relief);
     if (Margin > 0)
     {
@@ -69,7 +71,7 @@ double Ground(double X, double Y)
         // longer wavelengths as the terrain grid becomes coarser.
         const double Shore = FMath::Min(Margin, 1400.);
         const double Hills = FMath::Min(Margin, 18500.);
-        Z += Shore * (0.064 * Relief + 0.023 * Noise(X * 0.0021, Y * 0.0021));
+        Z += Shore * (0.064 * Relief + 0.023 * Within(0.0021) * Noise(X * 0.0021, Y * 0.0021));
         Z += Hills * (0.093 + 0.080 * Noise(X * 0.00018, Y * 0.00018));
         const double Ridge = FMath::SmoothStep(14300., 61100., Margin);
         const double Crest = 0.118 + 0.116 * Noise(X * 0.000047, Y * 0.000054) + 0.026 * Noise(X * 0.00013, Y * 0.00013);
@@ -127,7 +129,9 @@ void FValley::BuildLandscape()
     for (int32 I = 0; I < N; ++I)
     {
         const double X = BankAxis[I], Y = BankAxis[J];
-        const double H = Ground(X, Y);
+        const auto CellWidth = [&](int32 K) { return .5 * (BankAxis[FMath::Min(K + 1, N - 1)] - BankAxis[FMath::Max(K - 1, 0)]); };
+        const double Cell = FMath::Max(CellWidth(I), CellWidth(J));
+        const double H = Ground(X, Y, Cell);
         // Keep the separate gravel bed visible beneath the wet surface.
         const bool bChannel = FMath::Abs(X) < 2100 && FMath::Abs(Y - Channel(X)) < 490;
         const double Shore = FMath::SmoothStep(1860., 2080., -X);
@@ -136,15 +140,19 @@ void FValley::BuildLandscape()
         const double Z = bChannel ? H - 155 : Lip;
         BankHeight.Add(Z);
         Points.Emplace(X, Y, Z);
-        Normals.Add(FVector(Ground(X - 10, Y) - Ground(X + 10, Y),
-            Ground(X, Y - 10) - Ground(X, Y + 10), 20).GetSafeNormal());
+        // Slopes finer than a cell would light it as a false ridge.
+        const double Step = FMath::Max(10., .5 * Cell);
+        Normals.Add(FVector(Ground(X - Step, Y, Cell) - Ground(X + Step, Y, Cell),
+            Ground(X, Y - Step, Cell) - Ground(X, Y + Step, Cell), 2 * Step).GetSafeNormal());
         UV.Emplace(X / 260, Y / 260);
-        const float Moss = FMath::Clamp(0.57 + Noise(X * 0.0016, Y * 0.0016), 0., 1.);
-        FLinearColor Color = FMath::Lerp(FLinearColor(0.065f, 0.047f, 0.026f),
-            FLinearColor(0.021f, 0.058f, 0.015f), Moss);
-        Color = FMath::Lerp(Color, FLinearColor(0.076f, 0.115f, 0.142f), float(FMath::SmoothStep(1500., 4350., H)));
-        Color = FMath::Lerp(Color, FLinearColor(0.82f, 0.87f, 0.89f), float(FMath::SmoothStep(14400., 16800., H)));
-        Tint.Add(Color.ToFColor(false));
+        // The 6 m moss pattern aliases into broad bands once a cell passes half its
+        // wavelength. Hand over to a 62 m pattern before that, then to the mean.
+        const double Far = FMath::SmoothStep(.4, .5, .0016 * Cell);
+        const double Broad = .45 * (1 - FMath::SmoothStep(.4, .5, .00016 * Cell)) * Noise(X * .00016, Y * .00016);
+        const float Moss = FMath::Clamp(.57 + (1 - Far) * Noise(X * .0016, Y * .0016) + Far * Broad, 0., 1.);
+        // Blend weights for M_Bank: moss, rock, snow. Dark colours lose up to 11% in 8 bits.
+        Tint.Add(FLinearColor(Moss, float(FMath::SmoothStep(1500., 4350., H)),
+            float(FMath::SmoothStep(14400., 16800., H))).ToFColor(false));
         if (I && J)
         {
             const int32 K = J * N + I;

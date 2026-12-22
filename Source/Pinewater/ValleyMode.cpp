@@ -132,6 +132,7 @@ void AValleyMode::Tick(float DeltaSeconds)
         }
 #if WITH_EDITOR
         Scene->Weather.bStillGrass = !CaptureDir.IsEmpty();
+        if (!CaptureDir.IsEmpty()) Scene->Weather.MeterLux(GetWorld());
         if (FParse::Param(FCommandLine::Get(), TEXT("GrassBlades")))
             Scene->GrassDetail = EGrassDetail::Blades;
         if (FParse::Param(FCommandLine::Get(), TEXT("GrassStudy")))
@@ -264,7 +265,9 @@ void AValleyMode::Capture()
         const auto& Paths = Scene->Trails;
         if (IsWeatherView())
         {
-            const auto& W = Scene->Weather;
+            auto& W = Scene->Weather;
+            UE_LOG(LogTemp, Display, TEXT("Exposure %s earth %d lux %.4f card %.4f bias %.4f"),
+                Name, W.Sky->UsesEarthLighting(), W.GroundLux, W.MeterLux(GetWorld()), W.Bias);
             UE_LOG(LogTemp, Display, TEXT("Sky test %s rate %.2f caught %.4f remainder %.8f outdoor %d hour %.2f clock %.2f"),
                 Name, W.Rate, W.DepositedLitres, W.Gauge.remainderMm, !W.bShelter, W.SolarHour, W.WeatherSeconds);
             UE_LOG(LogTemp, Display, TEXT("River light %s fog %d transmission %.7f caustics %.7f sunVisible %d"),
@@ -398,6 +401,7 @@ void AValleyMode::Capture()
             FixedView = INDEX_NONE;
             Rail = 0;
             bPaused = true;
+            Scene->Weather.bFixedTone = true;
             Scene->SetStream(0, false);
             break;
         case 1896: Shot(TEXT("StreamBare")); break;
