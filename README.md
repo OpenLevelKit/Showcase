@@ -63,7 +63,7 @@ Desktop uses the [Earth lighting](https://github.com/OpenLevelKit/OpenClouds/blo
 | Peak rain | 6,061 | 5,411 |
 | Full moon | 0.11 | 0.11 |
 
-The storm fraction is fitted to that card as the front arrives and leaves. It reads the shade where the sun's rays cross the cloud, so light returns when a low sun shines in under the back of the storm. The other weathers use the sun's height and the cloud column. Exposure follows 83% of each change in stops, so rain and dusk stay darker than noon. The amount is an artistic choice.
+The storm fraction is fitted to that card as the front arrives and leaves. It reads the shade where the sun's rays cross the cloud, so light returns when a low sun shines in under the back of the storm. Over 17 times in one passage the two agree within 0.3 stops, except just before the front covers the sun, where the camera opens up to 0.8 stops early. The other weathers use the sun's height and the cloud column. Exposure follows 83% of each change in stops, so rain and dusk stay darker than noon. The amount is an artistic choice.
 
 Contrast falls to 2% at 40 km in clear air and 20 km under the marine deck. Rain adds extinction with [its rate](https://doi.org/10.20937/ATM.53491). At 36 mm/h that leaves about 1.5 km. Unreal draws this haze over clouds in the live sky capture, so the bridge returns the light it hides there. The portable view keeps its fixed riverbank cube and display exposure. It cannot show these light levels.
 
@@ -156,12 +156,12 @@ Run the [paired benchmark](Tools/benchmark_grass.py) after warming shaders with 
 
 | Windows development game | Frame (ms) | Range of run medians (ms) | p95 frame (ms) | GPU (ms) |
 | --- | ---: | ---: | ---: | ---: |
-| D3D12 SM6, full blades | 21.250 | 20.765–21.969 | 27.618 | 20.938 |
-| D3D12 SM6, adaptive | 8.302 | 8.284–10.555 | 10.409 | 8.006 |
-| D3D11 ES3.1 preview, full blades | 2.234 | 2.219–2.252 | 2.848 | 2.218 |
-| D3D11 ES3.1 preview, adaptive | 1.668 | 1.619–1.736 | 2.131 | 1.627 |
+| D3D12 SM6, full blades | 22.748 | 20.143–28.975 | 29.450 | 22.327 |
+| D3D12 SM6, adaptive | 8.325 | 8.282–9.057 | 10.712 | 7.984 |
+| D3D11 ES3.1 preview, full blades | 2.447 | 2.181–3.125 | 3.630 | 2.382 |
+| D3D11 ES3.1 preview, adaptive | 1.909 | 1.871–2.016 | 2.513 | 1.906 |
 
-A fresh camera starts with 17,584 blade clumps and 48,433 cards in adaptive mode. The full plot has 3,472,994 grass triangles with this split and 12,675,264 with blades everywhere, before culling. Adaptive was faster in every pair on this machine. The differences between paired frame medians ranged from 11.093 to 13.673 ms in the resident setup and 0.505 to 0.633 ms in the portable preview. These measurements include OpenClouds in afternoon daylight. Compare within each renderer because lighting and water settings differ. The comparison holds the grass population fixed. It cannot predict the cost of adding grass to an empty valley or performance on WebGPU. Profile masked overdraw, camera movement and active walkers on your own target.
+A fresh camera starts with 17,584 blade clumps and 48,591 cards in adaptive mode. The full plot has 3,473,310 grass triangles with this split and 12,705,600 with blades everywhere, before culling. Adaptive was faster in every pair on this machine. The differences between paired frame medians ranged from 11.854 to 20.613 ms in the resident setup and 0.310 to 1.196 ms in the portable preview. These measurements include OpenClouds in afternoon daylight. The previous release, timed alternately with this one, had an adaptive median of 9.231 ms resident and 1.888 ms portable. Resident runs of either version settle near 8.3 or 10.2 ms, so four runs cannot resolve a smaller lighting cost. Rain, night and broken cloud were not timed. Compare within each renderer because lighting and water settings differ. The comparison holds the grass population fixed. It cannot predict the cost of adding grass to an empty valley or performance on WebGPU. Profile masked overdraw, camera movement and active walkers on your own target.
 
 ![Lookout view of the channel and surrounding forest](Docs/Images/Lookout.webp)
 
@@ -173,7 +173,7 @@ node --test Tests/launcher.test.mjs
 ./Tests/verification.ps1
 ```
 
-For Unreal integration tests, assemble the project first and run `./Tools/test_plugins.ps1` with DirectX 12. The current pins provide 45 automation tests across OpenWater, OpenWater Agents, OpenImpostor, OpenFootpaths, OpenGrass and OpenClouds. Keep the private report in `Saved/Automation` local.
+For Unreal integration tests, assemble the project first and run `./Tools/test_plugins.ps1` with DirectX 12. The current pins provide 46 automation tests across OpenWater, OpenWater Agents, OpenImpostor, OpenFootpaths, OpenGrass and OpenClouds. Keep the private report in `Saved/Automation` local.
 
 For image tests, install Pillow. Run `./Tools/capture.ps1 -Mode Resident` on a compatible DirectX 12 GPU and `./Tools/capture.ps1 -Mode Portable` for the simulated mobile graphics path. Each run checks 46 frames including full blades, adaptive grass, forced cards, both forks, shelter, sunset, night, a moving storm and a fog bank under different skies. The two peak rain intervals deliver 76.32 litres by the front capture and 76.8 litres after the last wet step at 30 Hz, including the pending fraction. The checks compare the transmitted beam, caustics and return to clear daylight. The desktop run also lights an 18% gray card above the trees with Lumen and requires the camera's estimate to agree within 0.35 stops in every steady weather. The stream test drops the bed by known depths and recovers the water's colour from the pixels. The hill test looks for streaks narrower than the ground mesh can hold. The fog test compares amber pines and blue grass against paired clear daylight views. At least three quarters of the patches for each plant group must still show that tint through fog at a reduced strength. Saturated highlights cannot count toward that minimum. Verify deployment on actual hardware separately.
 
