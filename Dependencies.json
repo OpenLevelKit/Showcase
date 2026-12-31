@@ -1,6 +1,6 @@
 {
   "OpenWater": {
-    "commit": "b6410197a12d7cd0cd1b34404940a79c5abcb8f7010fe2a53e8c271d4de57a3f",
+    "commit": "cc108714de9e90c0be9cf9a178a0a584733a981480f7f09b32e3c4e1ae687283",
     "include": [
       "Plugins/OpenWater/*",
       "Plugins/OpenWaterAgents/*",
